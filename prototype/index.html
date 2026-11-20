@@ -1,0 +1,805 @@
+<title>커밋 마을 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
+<style>
+/* Layout: full-screen 3D canvas with floating cozy panels (chunky ink outlines, paper fill). Single bright daylight look. */
+:root {
+  --ink: #2E2A26;
+  --paper: #FFF8EC;
+  --paper-2: #F0E6D2;
+  --muted: #5E574F;
+  --sun: #F2B544;
+  --sea: #8FD3E0;
+  --pink: #F7A8B8;
+  --display: 'Jua', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --body: 'Gowun Dodum', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --mono: ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+html, body { height: 100%; }
+body { background: var(--sea); color: var(--ink); font-family: var(--body); overflow: hidden; touch-action: none; }
+#stage { position: fixed; inset: 0; }
+#stage canvas { display: block; width: 100%; height: 100%; }
+
+.panel { background: var(--paper); border: 4px solid var(--ink); border-radius: 16px; box-shadow: 0 5px 0 var(--ink); }
+.btn { font-family: var(--display); font-size: 16px; color: var(--ink); background: var(--paper); border: 4px solid var(--ink); border-radius: 14px; box-shadow: 0 4px 0 var(--ink); min-height: 48px; padding: 0 18px; cursor: pointer; }
+.btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.btn:focus-visible { outline: 3px solid #3A6FD8; outline-offset: 3px; }
+.btn.primary { background: var(--sun); }
+
+#hud { position: fixed; top: calc(16px + env(safe-area-inset-top, 0px)); left: max(16px, env(safe-area-inset-left, 0px)); padding: 12px 16px; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
+#hud .name { font-family: var(--display); font-size: 22px; }
+#hud .date { font-size: 13px; color: var(--muted); }
+#hud .res { display: flex; gap: 12px; font-size: 14px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+#hud .res span { display: inline-flex; align-items: center; gap: 4px; }
+#hud .chip { width: 12px; height: 12px; border: 2px solid var(--ink); border-radius: 3px; }
+
+#tools { position: fixed; top: calc(16px + env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+#hint { position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); padding: 8px 12px; font-size: 13px; color: var(--muted); pointer-events: none; }
+
+#prompt { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); padding: 8px 16px; font-family: var(--display); font-size: 16px; background: var(--sun); white-space: nowrap; }
+
+#dialog { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); width: min(680px, calc(100% - 32px)); box-sizing: border-box; padding: 16px 20px; display: flex; flex-direction: column; gap: 8px; border-radius: 20px; box-shadow: 0 6px 0 var(--ink); }
+#dialog .who { display: flex; align-items: center; gap: 10px; }
+#dialog .tag { font-family: var(--display); font-size: 18px; border: 3px solid var(--ink); border-radius: 10px; padding: 0 10px; }
+#dialog .role { font-size: 13px; color: var(--muted); }
+#dialog p { margin: 0; font-size: 18px; line-height: 1.55; min-height: 2.6em; }
+#dialog .src { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+#dialog .src code { font-family: var(--mono); background: var(--paper-2); border-radius: 6px; padding: 2px 8px; color: var(--ink); }
+#dialog .next { align-self: flex-end; font-size: 13px; color: var(--muted); }
+
+#labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.label { position: absolute; transform: translate(-50%, -100%); font-family: var(--display); font-size: 13px; background: var(--paper); border: 2px solid var(--ink); border-radius: 7px; padding: 0 7px; white-space: nowrap; }
+.label.bang { background: var(--sun); font-size: 15px; padding: 0 8px; }
+.label.place { font-family: var(--body); font-size: 12px; }
+
+#toast { position: fixed; left: 50%; top: calc(90px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); padding: 8px 16px; font-family: var(--display); font-size: 16px; background: var(--pink); white-space: nowrap; }
+
+#recap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px max(16px, env(safe-area-inset-right, 0px)) 16px max(16px, env(safe-area-inset-left, 0px)); background: rgba(46, 42, 38, 0.35); }
+#recap .card { width: min(560px, 100%); box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 14px; border-radius: 22px; box-shadow: 0 7px 0 var(--ink); max-height: 100%; overflow: auto; }
+#recap .eyebrow { font-size: 13px; color: var(--muted); }
+#recap h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 30px; line-height: 1.25; text-wrap: balance; }
+#recap ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+#recap li { display: flex; gap: 12px; align-items: flex-start; font-size: 15px; line-height: 1.5; }
+#recap li b { font-family: var(--display); font-weight: 400; font-size: 16px; display: block; }
+#recap li code { font-family: var(--mono); font-size: 12px; background: var(--paper-2); border-radius: 6px; padding: 1px 6px; }
+#recap .dot { flex-shrink: 0; width: 28px; height: 28px; border: 3px solid var(--ink); border-radius: 8px; margin-top: 2px; }
+#recap .note { font-size: 12px; color: var(--muted); }
+
+#loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--display); font-size: 20px; }
+
+@media (max-width: 560px) {
+  #hint { display: none; }
+  #hud .name { font-size: 18px; }
+  #dialog p { font-size: 16px; }
+}
+</style>
+
+<div id="stage" aria-label="커밋 마을 섬 3D 화면"></div>
+<div id="loading">섬을 불러오는 중…</div>
+<div id="labels" aria-hidden="true"></div>
+
+<div id="hud" class="panel">
+  <span class="name">code-drive 섬</span>
+  <span class="date" id="clock">11월 21일 토요일 · 낮</span>
+  <div class="res">
+    <span><i class="chip" style="background:#B98556"></i>목재 <b id="r-wood">12</b></span>
+    <span><i class="chip" style="background:#B9B3A8;border-radius:50%"></i>돌 <b id="r-stone">7</b></span>
+    <span><i class="chip" style="background:#6E8FD6"></i>책 <b id="r-book">3</b></span>
+  </div>
+</div>
+
+<div id="tools">
+  <button class="btn" id="btn-time" type="button">시간 바꾸기</button>
+  <button class="btn" id="btn-recap" type="button">어제 요약</button>
+</div>
+
+<div id="hint" class="panel">WASD·방향키로 걷기 · 땅을 클릭해도 이동 · E나 스페이스로 대화</div>
+<div id="prompt" class="panel" hidden></div>
+<div id="toast" class="panel" hidden></div>
+
+<div id="dialog" class="panel" hidden role="dialog" aria-live="polite">
+  <div class="who"><span class="tag" id="d-name">모모</span><span class="role" id="d-role">수다쟁이</span></div>
+  <p id="d-text"></p>
+  <div class="src" id="d-src"></div>
+  <span class="next" id="d-next">E · 스페이스 · 탭: 다음</span>
+</div>
+
+<div id="recap">
+  <div class="card panel" role="dialog" aria-labelledby="recap-title">
+    <span class="eyebrow">11월 20일 금요일 · 예시 데이터</span>
+    <h1 id="recap-title">어제 마을에 무슨 일이 있었냐면…</h1>
+    <ul>
+      <li><i class="dot" style="background:#F2B544"></i><span><b>공방이 70% 지어졌어</b>새 기능 커밋 3개로 목재가 모였어. <code>feat: 섬 지형 생성기</code></span></li>
+      <li><i class="dot" style="background:#C9B6E4"></i><span><b>섬에 벌레가 나타났어</b>모모가 '토큰' 벌레 얘기를 퍼뜨리는 중이야. 찾아서 잡아 봐. <code>fix: 로그인 토큰 만료 처리</code></span></li>
+      <li><i class="dot" style="background:#FFE38A"></i><span><b>등대가 밝아졌어</b>테스트가 늘어서 단추가 기분이 좋아. <code>test: sync 파서 케이스 추가</code></span></li>
+      <li><i class="dot" style="background:#3A4E7A"></i><span><b>부엉이 손님이 다녀갔어</b>새벽 2시 17분 커밋 때문이래.</span></li>
+    </ul>
+    <span class="note">프로토타입이라 커밋은 예시야. 실제 버전은 cv sync로 내 레포의 git log를 읽어.</span>
+    <button class="btn primary" id="btn-start" type="button">섬으로 가기</button>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- sample git events (prototype data) ---------- */
+const EVENTS = [
+  { type: 'fix', msg: 'fix: 로그인 토큰 만료 처리', kw: '토큰', time: '어제 23:41', repo: 'code-drive' },
+  { type: 'feat', msg: 'feat: 섬 지형 생성기', kw: '지형 생성기', time: '어제 15:02', repo: 'code-drive' },
+  { type: 'refactor', msg: 'refactor: analyzer 1,240줄 정리', n: '1,240', time: '어제 17:30', repo: 'code-drive' },
+  { type: 'test', msg: 'test: sync 파서 케이스 추가', time: '어제 18:12', repo: 'code-drive' },
+  { type: 'docs', msg: 'docs: README 설치 가이드', kw: '설치 가이드', time: '어제 19:05', repo: 'code-drive' },
+  { type: 'night', msg: 'chore: 배포 스크립트 정리', time: '02:17', repo: 'code-drive' }
+];
+
+const TEMPLATES = {
+  chatty: {
+    greet: '왔구나! 마침 할 얘기가 산더미야.',
+    fix: "들었어? 어젯밤 섬에 '{kw}' 벌레가 나왔는데, 누가 {time}에 잡으러 갔대!",
+    feat: "공방 쪽에서 '{kw}' 만든다고 하루 종일 뚝딱거리던데, 너도 봤어?",
+    refactor: '어제 땅이 엄청 흔들렸어! {n}줄이 한꺼번에 움직였다나 봐.',
+    test: '등대가 어제보다 환해졌어! 누가 테스트를 늘렸대.',
+    docs: "도서관에 새 책이 들어왔대. 제목이 '{kw}'래.",
+    night: '새벽 {time}에 불 켜진 거 봤어. 부엉이가 다 일러 줬다구.'
+  },
+  careful: {
+    greet: '안녕. 오늘 등대 상태는 양호해.',
+    fix: "'{kw}' 문제 고친 건 잘했어. 그런데… 테스트도 했겠지?",
+    feat: "'{kw}' 기능, 문서도 같이 써 두면 도서관에 꽂아 둘게.",
+    refactor: '{n}줄이나 정리했다며? 깨진 데 없는지 등대에서 지켜볼게.',
+    test: '테스트가 늘어서 등대가 환해. 이런 날이 제일 좋아.',
+    docs: "'{kw}' 읽어 봤어. 순서가 훨씬 알기 쉬워졌더라.",
+    night: '{time} 커밋은 실수가 많아. 오늘은 일찍 자.'
+  },
+  lazy: {
+    greet: '으음… 어서 와. 햇볕 좋다.',
+    fix: '벌레 잡느라 고생했네. 좀 쉬었다 해.',
+    feat: '또 뭘 만들었어? 부지런하다… 난 낮잠 좀 잘게.',
+    refactor: '잡초가 싹 사라졌네. 이제 마음 놓고 누워도 되겠다.',
+    night: '새벽에 깨어 있었다며? 나랑 같이 낮잠 잘래?'
+  }
+};
+
+function linesFor(personality) {
+  const t = TEMPLATES[personality];
+  const out = [{ text: t.greet }];
+  for (const ev of EVENTS) {
+    const tpl = t[ev.type];
+    if (!tpl) continue;
+    out.push({ text: tpl.replace('{kw}', ev.kw || '').replace('{time}', ev.time).replace('{n}', ev.n || ''), ev });
+  }
+  return out;
+}
+
+/* ---------- renderer / scene ---------- */
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+stage.appendChild(renderer.domElement);
+document.getElementById('loading').hidden = true;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 300);
+const CAM_OFFSET = new THREE.Vector3(0, 13, 15);
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0x9bd17a, 1.1);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, 1.7);
+sun.position.set(-10, 20, 8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 60 });
+sun.shadow.bias = -0.0008;
+scene.add(sun);
+
+/* rolling-world curvature: things beyond the focus distance bend down */
+const U = { curve: { value: 0.0045 }, focus: { value: 20.0 }, time: { value: 0 } };
+function bend(mat) {
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uCurve = U.curve;
+    shader.uniforms.uFocus = U.focus;
+    shader.vertexShader = 'uniform float uCurve;\nuniform float uFocus;\n' + shader.vertexShader.replace(
+      '#include <project_vertex>',
+      `vec4 mvPosition = vec4( transformed, 1.0 );
+      #ifdef USE_INSTANCING
+        mvPosition = instanceMatrix * mvPosition;
+      #endif
+      mvPosition = modelViewMatrix * mvPosition;
+      float cvD = max( 0.0, -mvPosition.z - uFocus );
+      mvPosition.y -= uCurve * cvD * cvD;
+      gl_Position = projectionMatrix * mvPosition;`
+    );
+  };
+  return mat;
+}
+const matCache = new Map();
+function M(color, opts) {
+  const key = color + JSON.stringify(opts || {});
+  if (!opts && matCache.has(key)) return matCache.get(key);
+  const m = bend(new THREE.MeshLambertMaterial(Object.assign({ color }, opts || {})));
+  if (!opts) matCache.set(key, m);
+  return m;
+}
+function B(color, opts) { return bend(new THREE.MeshBasicMaterial(Object.assign({ color }, opts || {}))); }
+
+function mesh(geo, mat, x = 0, y = 0, z = 0, parent = scene) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+
+/* ---------- island ---------- */
+const R = 13;
+function shapeR(a) { return 1 + 0.07 * Math.sin(3 * a + 0.5) + 0.045 * Math.sin(5 * a + 2.0); }
+function islandRadiusAt(x, z) { return R * shapeR(Math.atan2(z, x)); }
+function shapedCylinder(radius, height, seg) {
+  const g = new THREE.CylinderGeometry(radius, radius * 1.04, height, seg, 1);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i);
+    if (Math.abs(x) < 1e-6 && Math.abs(z) < 1e-6) continue;
+    const k = shapeR(Math.atan2(z, x));
+    p.setX(i, x * k); p.setZ(i, z * k);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+const grass = mesh(shapedCylinder(R, 1.2, 72), [M('#B98556'), M('#9BD17A'), M('#B98556')], 0, -0.6, 0);
+grass.castShadow = false;
+const sand = mesh(shapedCylinder(R + 2.2, 1.0, 72), [M('#E8D3A2'), M('#F3E3BC'), M('#E8D3A2')], 0, -0.85, 0);
+sand.castShadow = false;
+
+const waterMat = B('#8FD3E0');
+const water = mesh(new THREE.PlaneGeometry(400, 400), waterMat, 0, -1.0, 0);
+water.rotation.x = -Math.PI / 2; water.castShadow = false; water.receiveShadow = false;
+const foamMat = B('#FFFFFF', { transparent: true, opacity: 0.55 });
+const foam = mesh(shapedCylinder(R + 2.6, 0.05, 72), foamMat, 0, -0.97, 0);
+foam.castShadow = false; foam.receiveShadow = false;
+
+/* dirt paths */
+const pathMat = M('#E2C895');
+mesh(new THREE.BoxGeometry(12, 0.04, 1.6), pathMat, 0, 0.02, -1.5).castShadow = false;
+mesh(new THREE.BoxGeometry(1.6, 0.04, 9), pathMat, 0, 0.02, 2.5).castShadow = false;
+mesh(new THREE.BoxGeometry(1.6, 0.04, 4), pathMat, 0, 0.02, -4.5).castShadow = false;
+
+/* ---------- world objects ---------- */
+const obstacles = [];          // { x, z, r }
+const places = [];             // { pos, text }
+const windows = [];            // materials that glow at night
+
+function house(x, z, roof, label) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+  mesh(new THREE.BoxGeometry(2.6, 1.9, 2.3), M('#FFF1DA'), 0, 0.95, 0, g);
+  const r = mesh(new THREE.ConeGeometry(2.2, 1.5, 4), M(roof), 0, 2.65, 0, g);
+  r.rotation.y = Math.PI / 4;
+  mesh(new THREE.BoxGeometry(0.7, 1.1, 0.1), M('#B98556'), 0, 0.55, 1.16, g);
+  const wm = B('#6B86B8');
+  windows.push(wm);
+  mesh(new THREE.BoxGeometry(0.5, 0.45, 0.08), wm, 0.85, 1.25, 1.16, g).castShadow = false;
+  mesh(new THREE.BoxGeometry(0.5, 0.45, 0.08), wm, -0.85, 1.25, 1.16, g).castShadow = false;
+  obstacles.push({ x, z, r: 1.9 });
+  if (label) places.push({ pos: new THREE.Vector3(x, 3.6, z), text: label });
+  return g;
+}
+function library(x, z) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+  mesh(new THREE.BoxGeometry(4, 2.2, 2.8), M('#FFF8EC'), 0, 1.1, 0, g);
+  mesh(new THREE.BoxGeometry(4.6, 0.25, 3.3), M('#6E8FD6'), 0, 2.3, 0, g);
+  const r = mesh(new THREE.ConeGeometry(2.9, 1.2, 4), M('#6E8FD6'), 0, 3.0, 0, g);
+  r.rotation.y = Math.PI / 4; r.scale.z = 0.75;
+  for (const cx of [-1.5, 1.5]) mesh(new THREE.CylinderGeometry(0.18, 0.18, 2.2, 10), M('#E6D7BC'), cx, 1.1, 1.55, g);
+  mesh(new THREE.BoxGeometry(0.9, 1.3, 0.1), M('#B98556'), 0, 0.65, 1.41, g);
+  obstacles.push({ x, z, r: 2.4 });
+  places.push({ pos: new THREE.Vector3(x, 4.0, z), text: '도서관 · 책 3권' });
+}
+let lighthouseBeam, lighthouseLamp;
+function lighthouse(x, z) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+  const cols = ['#FFFFFF', '#E4775B', '#FFFFFF', '#E4775B'];
+  cols.forEach((c, i) => mesh(new THREE.CylinderGeometry(0.75 - i * 0.07, 0.8 - i * 0.07, 1, 16), M(c), 0, 0.5 + i, 0, g));
+  lighthouseLamp = B('#FFE38A');
+  mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.6, 12), lighthouseLamp, 0, 4.3, 0, g);
+  mesh(new THREE.ConeGeometry(0.7, 0.6, 12), M('#2E2A26'), 0, 4.9, 0, g);
+  const beamGeo = new THREE.ConeGeometry(1.4, 7, 16, 1, true);
+  beamGeo.rotateZ(Math.PI / 2); beamGeo.translate(3.5, 0, 0);
+  lighthouseBeam = new THREE.Mesh(beamGeo, B('#FFE38A', { transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
+  lighthouseBeam.position.set(0, 4.3, 0); lighthouseBeam.visible = false;
+  g.add(lighthouseBeam);
+  obstacles.push({ x, z, r: 1.1 });
+  places.push({ pos: new THREE.Vector3(x, 5.6, z), text: '등대 · 테스트 92%' });
+}
+function tent(x, z) {
+  const t = mesh(new THREE.ConeGeometry(1.4, 1.8, 3), M('#F2B544'), x, 0.9, z);
+  t.rotation.y = 0.4;
+  obstacles.push({ x, z, r: 1.2 });
+  places.push({ pos: new THREE.Vector3(x, 2.4, z), text: '내 텐트' });
+}
+function workshop(x, z) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+  mesh(new THREE.BoxGeometry(2.8, 1.3, 2.4), M('#E9C9A0'), 0, 0.65, 0, g);
+  const pole = new THREE.CylinderGeometry(0.07, 0.07, 2.6, 6);
+  for (const [px, pz] of [[-1.5, -1.3], [1.5, -1.3], [-1.5, 1.3], [1.5, 1.3]]) mesh(pole, M('#B98556'), px, 1.3, pz, g);
+  mesh(new THREE.BoxGeometry(3.2, 0.1, 0.12), M('#B98556'), 0, 2.2, 1.3, g);
+  mesh(new THREE.BoxGeometry(3.2, 0.1, 0.12), M('#B98556'), 0, 2.2, -1.3, g);
+  for (let i = 0; i < 3; i++) mesh(new THREE.BoxGeometry(0.9, 0.18, 0.3), M('#C99A68'), 1.9, 0.09 + i * 0.19, 0.6, g);
+  obstacles.push({ x, z, r: 1.9 });
+  places.push({ pos: new THREE.Vector3(x, 3.0, z), text: '공방 · 70% (feat 2개 더)' });
+}
+const leafGeo = new THREE.IcosahedronGeometry(1, 0);
+function tree(x, z, s = 1) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); scene.add(g);
+  mesh(new THREE.CylinderGeometry(0.18, 0.25, 1.2, 7), M('#9A6B45'), 0, 0.6, 0, g);
+  const a = mesh(leafGeo, M('#5FA347'), 0, 1.7, 0, g); a.scale.set(1.0, 0.9, 1.0);
+  const b = mesh(leafGeo, M('#6DB553'), 0.35, 2.3, 0.1, g); b.scale.setScalar(0.65);
+  g.rotation.y = Math.random() * Math.PI;
+  obstacles.push({ x, z, r: 0.7 * s });
+}
+function rock(x, z, s = 1) {
+  const r = mesh(new THREE.DodecahedronGeometry(0.5 * s, 0), M('#B9B3A8'), x, 0.25 * s, z);
+  r.rotation.set(Math.random(), Math.random(), Math.random());
+  obstacles.push({ x, z, r: 0.55 * s });
+}
+function bush(x, z) {
+  const b = mesh(new THREE.IcosahedronGeometry(0.55, 0), M('#7DBA5E'), x, 0.4, z);
+  b.scale.set(1.2, 0.8, 1);
+}
+
+house(-6.2, -3.4, '#E4775B', '모모네 집');
+house(5.8, -4.2, '#F2B544', '단추네 집');
+house(-3.2, -8.6, '#9CC8F0', '느루네 집');
+library(2.2, -8.4);
+lighthouse(9.6, 3.2);
+tent(-8.6, 3.6);
+workshop(-3.6, 5.6);
+[[-10.5, -2.5, 1.1], [-7, -9.5, 1], [7.5, -9, 1.2], [10.6, -3.5, 0.9], [-6.5, 8.6, 1], [3.4, 9.4, 1.1], [-11.2, 1.8, 0.8], [8.4, 7.2, 1], [0.2, -11.2, 0.9], [11.2, 0.3, 0.8]]
+  .forEach(([x, z, s]) => { if (Math.hypot(x, z) < islandRadiusAt(x, z) - 0.8) tree(x, z, s); });
+[[-1.5, 9.8, 1.2], [6.8, 1.0, 0.8], [-9.4, -6.2, 1], [4.2, -11.0, 0.9]].forEach(([x, z, s]) => rock(x, z, s));
+[[-4.8, 1.8], [4.6, -1.2], [-1.4, -5.2], [6.5, 9.0], [-9.5, 6.0], [9.0, -6.5]].forEach(([x, z]) => bush(x, z));
+
+/* streak flower field (11 days) */
+{
+  const flowerGeo = new THREE.IcosahedronGeometry(0.16, 0);
+  const cols = ['#F7A8B8', '#FFFFFF', '#F2B544'].map((c) => new THREE.Color(c));
+  const count = 11 * 6;
+  const inst = new THREE.InstancedMesh(flowerGeo, M('#FFFFFF'), count);
+  const m4 = new THREE.Matrix4();
+  for (let i = 0; i < count; i++) {
+    const x = 2.6 + (i % 11) * 0.42 + (Math.random() - 0.5) * 0.25;
+    const z = 4.2 + Math.floor(i / 11) * 0.42 + (Math.random() - 0.5) * 0.25;
+    m4.makeTranslation(x, 0.18, z);
+    inst.setMatrixAt(i, m4);
+    inst.setColorAt(i, cols[i % 3]);
+  }
+  inst.castShadow = true; inst.receiveShadow = true;
+  scene.add(inst);
+  places.push({ pos: new THREE.Vector3(4.7, 1.0, 5.3), text: '꽃밭 · 11일 연속 커밋' });
+}
+
+/* ---------- critters (chibi toon style with ink outlines) ---------- */
+const toonGrad = (() => {
+  const t = new THREE.DataTexture(new Uint8Array([150, 210, 255]), 3, 1, THREE.RedFormat);
+  t.minFilter = THREE.NearestFilter; t.magFilter = THREE.NearestFilter; t.needsUpdate = true;
+  return t;
+})();
+const toonCache = new Map();
+function T(color) {
+  if (!toonCache.has(color)) toonCache.set(color, bend(new THREE.MeshToonMaterial({ color, gradientMap: toonGrad })));
+  return toonCache.get(color);
+}
+const outlineMat = B('#2E2A26', { side: THREE.BackSide });
+const whiteMat = B('#FFFFFF');
+const blushMat = B('#F79AAE');
+function part(geo, color, x, y, z, parent, ol = 1.08) {
+  const m = mesh(geo, T(color), x, y, z, parent);
+  if (ol) { const o = new THREE.Mesh(geo, outlineMat); o.scale.setScalar(ol); m.add(o); }
+  return m;
+}
+const sph = (r, w = 20, h = 16) => new THREE.SphereGeometry(r, w, h);
+function critter({ color, inner = '#FFC2CF', ears, glasses, hat }) {
+  const g = new THREE.Group(); scene.add(g);
+  const body = new THREE.Group(); g.add(body);
+
+  const footGeo = sph(0.14, 14, 10);
+  const footL = part(footGeo, color, -0.17, 0.1, 0.04, g, 1.14); footL.scale.set(1, 0.7, 1.3);
+  const footR = part(footGeo, color, 0.17, 0.1, 0.04, g, 1.14); footR.scale.set(1, 0.7, 1.3);
+
+  const torso = part(sph(0.34), color, 0, 0.5, 0, body); torso.scale.set(1, 0.95, 0.9);
+  const belly = mesh(sph(0.22, 16, 12), T('#FFF8EC'), 0, 0.46, 0.18, body); belly.scale.set(1, 1, 0.5); belly.castShadow = false;
+  const armGeo = sph(0.11, 12, 10);
+  const armL = part(armGeo, color, -0.36, 0.55, 0, body, 1.16); armL.scale.set(0.8, 1.25, 0.8);
+  const armR = part(armGeo, color, 0.36, 0.55, 0, body, 1.16); armR.scale.set(0.8, 1.25, 0.8);
+
+  const head = new THREE.Group(); head.position.y = 1.22; body.add(head);
+  const skull = part(sph(0.62, 28, 20), color, 0, 0, 0, head, 1.06); skull.scale.set(1.05, 0.92, 0.95);
+
+  const eyes = [];
+  for (const s of [-1, 1]) {
+    const e = new THREE.Group(); e.position.set(0.22 * s, 0.04, 0.55); head.add(e);
+    const pupil = mesh(sph(0.085, 14, 12), T('#2E2A26'), 0, 0, 0, e); pupil.scale.set(0.85, 1.15, 0.6); pupil.castShadow = false;
+    const hl = mesh(sph(0.03, 8, 6), whiteMat, 0.03, 0.045, 0.045, e); hl.castShadow = false;
+    eyes.push(e);
+  }
+  for (const s of [-1, 1]) { const b = mesh(sph(0.1, 12, 8), blushMat, 0.38 * s, -0.1, 0.47, head); b.scale.set(1, 0.55, 0.4); b.castShadow = false; }
+  const mouth = mesh(new THREE.TorusGeometry(0.055, 0.016, 6, 12, Math.PI), T('#2E2A26'), 0, -0.1, 0.585, head);
+  mouth.rotation.z = Math.PI; mouth.castShadow = false;
+
+  if (ears === 'cat') {
+    for (const s of [-1, 1]) {
+      const e = part(new THREE.ConeGeometry(0.2, 0.36, 12), color, 0.36 * s, 0.5, -0.02, head, 1.1); e.rotation.z = -0.4 * s;
+      const i = mesh(new THREE.ConeGeometry(0.11, 0.2, 10), T(inner), 0, -0.04, 0.09, e); i.castShadow = false;
+    }
+    const tail = part(new THREE.CapsuleGeometry(0.07, 0.36, 4, 8), color, 0, 0.5, -0.36, body, 1.18); tail.rotation.x = -0.9;
+  } else if (ears === 'bunny') {
+    for (const s of [-1, 1]) {
+      const e = part(new THREE.CapsuleGeometry(0.12, 0.5, 6, 10), color, 0.2 * s, 0.78, -0.05, head, 1.1); e.rotation.z = -0.18 * s;
+      const i = mesh(new THREE.CapsuleGeometry(0.06, 0.38, 4, 8), T(inner), 0, 0, 0.08, e); i.scale.z = 0.5; i.castShadow = false;
+    }
+    part(sph(0.14, 12, 10), '#FFFFFF', 0, 0.4, -0.33, body, 1.12);
+  } else if (ears === 'bear') {
+    for (const s of [-1, 1]) {
+      const e = part(sph(0.18, 14, 10), color, 0.42 * s, 0.42, 0, head, 1.1);
+      const i = mesh(sph(0.1, 12, 8), T(inner), 0, 0, 0.11, e); i.scale.z = 0.4; i.castShadow = false;
+    }
+    part(sph(0.1, 10, 8), color, 0, 0.4, -0.33, body, 1.15);
+  }
+  if (glasses) {
+    for (const s of [-1, 1]) { const ring = mesh(new THREE.TorusGeometry(0.135, 0.022, 6, 18), T('#2E2A26'), 0.22 * s, 0.04, 0.6, head); ring.castShadow = false; }
+  }
+  if (hat) {
+    const beret = part(sph(0.42, 20, 12), hat, 0.08, 0.5, -0.02, head, 1.06); beret.scale.set(1, 0.35, 1); beret.rotation.z = -0.25;
+    part(new THREE.CylinderGeometry(0.035, 0.035, 0.12, 6), hat, 0.12, 0.66, -0.02, head, 1.3);
+  }
+  return { group: g, body, head, footL, footR, armL, armR, eyes, phase: Math.random() * 6, blink: 1 + Math.random() * 3, hop: 0 };
+}
+
+const player = critter({ color: '#FFE38A', ears: 'bear', hat: '#E4775B' });
+player.group.scale.setScalar(1.05);
+player.group.position.set(0, 0, 2);
+player.speed = 4.6;
+
+const VILLAGERS = [
+  { name: '모모', role: '수다쟁이 · 모든 소문의 시작', personality: 'chatty', color: '#F7A8B8', ears: 'cat', home: [-4, -1] },
+  { name: '단추', role: '꼼꼼이 · 등대지기', personality: 'careful', color: '#9CC8F0', ears: 'bear', glasses: true, home: [6, 1] },
+  { name: '느루', role: '느긋이 · 정원사', personality: 'lazy', color: '#C6E6A4', ears: 'bunny', home: [-2, 2.5] }
+].map((v) => {
+  const c = critter(v);
+  c.group.position.set(v.home[0], 0, v.home[1]);
+  return Object.assign(c, v, { lines: linesFor(v.personality), lineIdx: 0, unread: true, target: null, wait: 1 + Math.random() * 2, speed: v.personality === 'lazy' ? 1.0 : 1.6 });
+});
+
+/* the bug from the fix commit */
+const bug = new THREE.Group(); scene.add(bug);
+mesh(new THREE.SphereGeometry(0.28, 14, 10), M('#7A5AA6'), 0, 0, 0, bug).scale.set(1.2, 0.85, 1);
+for (const s of [-1, 1]) { const a = mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.32, 5), M('#2E2A26'), 0.12 * s, 0.28, 0.12, bug); a.rotation.z = -0.4 * s; }
+bug.position.set(-8.8, 0.6, -0.6);
+bug.alive = true;
+
+/* ---------- labels (HTML projected over the canvas) ---------- */
+const labelsEl = document.getElementById('labels');
+function makeLabel(cls, text) { const el = document.createElement('div'); el.className = 'label ' + cls; el.textContent = text; labelsEl.appendChild(el); return el; }
+VILLAGERS.forEach((v) => { v.tagEl = makeLabel('', v.name); v.bangEl = makeLabel('bang', '!'); });
+places.forEach((p) => { p.el = makeLabel('place', p.text); p.el.hidden = true; });
+const bugLabel = makeLabel('place', "'토큰' 벌레 · E로 잡기");
+bugLabel.hidden = true;
+
+const tmpV = new THREE.Vector3();
+function toScreen(worldPos) {
+  tmpV.copy(worldPos).applyMatrix4(camera.matrixWorldInverse);
+  const d = Math.max(0, -tmpV.z - U.focus.value);
+  tmpV.y -= U.curve.value * d * d;
+  if (tmpV.z > -0.1) return null;
+  tmpV.applyMatrix4(camera.projectionMatrix);
+  return { x: (tmpV.x * 0.5 + 0.5) * window.innerWidth, y: (-tmpV.y * 0.5 + 0.5) * window.innerHeight };
+}
+function placeLabel(el, worldPos) {
+  const s = toScreen(worldPos);
+  if (!s) { el.style.display = 'none'; return; }
+  el.style.display = '';
+  el.style.left = s.x + 'px'; el.style.top = s.y + 'px';
+}
+
+/* ---------- time of day ---------- */
+const TIMES = [
+  { key: 'day', label: '낮', sky: '#BFE7F0', fog: '#BFE7F0', sea: '#8FD3E0', hemiSky: '#FFFFFF', hemiGround: '#9BD17A', hemiI: 1.1, sun: '#FFFFFF', sunI: 1.7, night: false },
+  { key: 'sunset', label: '노을', sky: '#F6C2A4', fog: '#F6C2A4', sea: '#E9A88E', hemiSky: '#FFD8B8', hemiGround: '#A9C46E', hemiI: 0.95, sun: '#FFB27A', sunI: 1.35, night: false },
+  { key: 'night', label: '밤', sky: '#1F2B4A', fog: '#1F2B4A', sea: '#34497A', hemiSky: '#7A8CC8', hemiGround: '#3E5A44', hemiI: 0.7, sun: '#AFC2FF', sunI: 0.45, night: true }
+];
+let timeIdx = 0;
+function applyTime() {
+  const t = TIMES[timeIdx];
+  scene.background = new THREE.Color(t.sky);
+  scene.fog = new THREE.Fog(t.fog, 40, 90);
+  waterMat.color.set(t.sea);
+  hemi.color.set(t.hemiSky); hemi.groundColor.set(t.hemiGround); hemi.intensity = t.hemiI;
+  sun.color.set(t.sun); sun.intensity = t.sunI;
+  windows.forEach((w) => w.color.set(t.night ? '#FFD36B' : '#6B86B8'));
+  lighthouseBeam.visible = t.night;
+  lighthouseLamp.color.set(t.night ? '#FFF1A8' : '#FFE38A');
+  document.getElementById('clock').textContent = '11월 21일 토요일 · ' + t.label;
+}
+applyTime();
+document.getElementById('btn-time').addEventListener('click', (e) => { timeIdx = (timeIdx + 1) % TIMES.length; applyTime(); e.currentTarget.blur(); });
+
+/* ---------- UI state ---------- */
+const promptEl = document.getElementById('prompt');
+const dialogEl = document.getElementById('dialog');
+const toastEl = document.getElementById('toast');
+const recapEl = document.getElementById('recap');
+let talking = null;
+let toastTimer = 0;
+let paused = true;
+
+function showToast(text) { toastEl.textContent = text; toastEl.hidden = false; toastTimer = 2.6; }
+
+function openDialog(v) {
+  talking = v; v.unread = false; v.hop = 0.35;
+  dialogEl.hidden = false;
+  document.getElementById('d-name').textContent = v.name;
+  document.getElementById('d-name').style.background = v.color;
+  document.getElementById('d-role').textContent = v.role;
+  renderLine();
+}
+function renderLine() {
+  const line = talking.lines[talking.lineIdx];
+  document.getElementById('d-text').textContent = line.text;
+  const src = document.getElementById('d-src');
+  src.replaceChildren();
+  if (line.ev) {
+    const code = document.createElement('code'); code.textContent = line.ev.msg;
+    const meta = document.createElement('span'); meta.textContent = line.ev.time + ' · ' + line.ev.repo;
+    src.append(code, meta);
+  }
+  document.getElementById('d-next').textContent = talking.lineIdx < talking.lines.length - 1
+    ? 'E · 스페이스 · 탭: 다음 (' + (talking.lineIdx + 1) + '/' + talking.lines.length + ')'
+    : 'E · 스페이스 · 탭: 닫기';
+}
+function advanceDialog() {
+  if (!talking) return;
+  if (talking.lineIdx < talking.lines.length - 1) { talking.lineIdx++; renderLine(); }
+  else { talking.lineIdx = 0; closeDialog(); }
+}
+function closeDialog() { talking = null; dialogEl.hidden = true; }
+dialogEl.addEventListener('click', advanceDialog);
+
+const res = { wood: 12, stone: 7, book: 3 };
+function catchBug() {
+  bug.alive = false; bug.visible = false; bugLabel.hidden = true; player.hop = 0.35;
+  res.stone += 1; document.getElementById('r-stone').textContent = res.stone;
+  showToast("'토큰' 벌레를 잡았어! 돌 +1");
+}
+
+function nearestInteractable() {
+  const p = player.group.position;
+  let best = null, bestD = 2.4;
+  for (const v of VILLAGERS) { const d = v.group.position.distanceTo(p); if (d < bestD) { best = { kind: 'villager', v }; bestD = d; } }
+  if (bug.alive) { const d = Math.hypot(bug.position.x - p.x, bug.position.z - p.z); if (d < bestD) best = { kind: 'bug' }; }
+  return best;
+}
+function interact(target) {
+  if (talking) { advanceDialog(); return; }
+  const t = target || nearestInteractable();
+  if (!t) return;
+  if (t.kind === 'villager') openDialog(t.v);
+  else if (t.kind === 'bug') catchBug();
+}
+
+/* ---------- input ---------- */
+const keys = new Set();
+window.addEventListener('keydown', (e) => {
+  if (paused) return;
+  const k = e.key.toLowerCase();
+  if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { keys.add(k); moveTarget = null; e.preventDefault(); }
+  if (k === 'e' || k === ' ') { interact(); e.preventDefault(); }
+  if (k === 'escape') closeDialog();
+  if (k === 't') { timeIdx = (timeIdx + 1) % TIMES.length; applyTime(); }
+});
+window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+window.addEventListener('blur', () => keys.clear());
+
+let moveTarget = null;
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+let downAt = null;
+renderer.domElement.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (paused || !downAt) return;
+  if (Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 10) return;
+  ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  for (const v of VILLAGERS) {
+    if (raycaster.intersectObject(v.group, true).length) {
+      if (v.group.position.distanceTo(player.group.position) < 2.6) interact({ kind: 'villager', v });
+      else moveTarget = v.group.position.clone();
+      return;
+    }
+  }
+  if (bug.alive && raycaster.intersectObject(bug, true).length) {
+    if (bug.position.distanceTo(player.group.position) < 2.8) interact({ kind: 'bug' });
+    else moveTarget = new THREE.Vector3(bug.position.x, 0, bug.position.z);
+    return;
+  }
+  if (talking) { advanceDialog(); return; }
+  const hit = new THREE.Vector3();
+  if (raycaster.ray.intersectPlane(groundPlane, hit)) moveTarget = hit;
+});
+
+/* ---------- movement helpers ---------- */
+function resolve(pos, radius) {
+  for (const o of obstacles) {
+    const dx = pos.x - o.x, dz = pos.z - o.z;
+    const d = Math.hypot(dx, dz), min = o.r + radius;
+    if (d < min && d > 1e-4) { pos.x = o.x + (dx / d) * min; pos.z = o.z + (dz / d) * min; }
+  }
+  const lim = islandRadiusAt(pos.x, pos.z) - 0.7;
+  const d = Math.hypot(pos.x, pos.z);
+  if (d > lim) { pos.x *= lim / d; pos.z *= lim / d; }
+}
+function animateWalk(c, moving, dt, speedScale = 1) {
+  c.phase += dt * (moving ? 12 * speedScale : 2.2);
+  const s = Math.sin(c.phase);
+  if (moving) {
+    c.footL.position.z = 0.04 + s * 0.14; c.footR.position.z = 0.04 - s * 0.14;
+    c.footL.position.y = 0.1 + Math.max(0, s) * 0.06; c.footR.position.y = 0.1 + Math.max(0, -s) * 0.06;
+    c.armL.position.z = -s * 0.12; c.armR.position.z = s * 0.12;
+  } else {
+    c.footL.position.z = c.footR.position.z = 0.04;
+    c.footL.position.y = c.footR.position.y = 0.1;
+    c.armL.position.z = c.armR.position.z = 0;
+  }
+  let y = reduceMotion ? 0 : (moving ? Math.abs(s) * 0.1 : 0);
+  const breath = reduceMotion || moving ? 1 : 1 + s * 0.025;
+  c.body.scale.set(1 + (1 - breath) * 0.5, breath, 1 + (1 - breath) * 0.5);
+  if (c.hop > 0) { c.hop = Math.max(0, c.hop - dt); if (!reduceMotion) y += Math.sin((c.hop / 0.35) * Math.PI) * 0.35; }
+  c.body.position.y = y;
+  c.head.rotation.z = moving && !reduceMotion ? Math.sin(c.phase * 0.5) * 0.07 : c.head.rotation.z * 0.9;
+  c.blink -= dt;
+  const closed = c.blink > 0 && c.blink < 0.12;
+  if (c.blink <= 0) c.blink = 2 + Math.random() * 3;
+  for (const e of c.eyes) e.scale.y = closed ? 0.12 : 1;
+}
+function faceTowards(c, dx, dz, dt) {
+  const target = Math.atan2(dx, dz);
+  let diff = target - c.group.rotation.y;
+  diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+  c.group.rotation.y += diff * Math.min(1, dt * 12);
+}
+
+/* ---------- loop ---------- */
+const clock = new THREE.Clock();
+const lookAt = new THREE.Vector3();
+camera.position.copy(player.group.position).add(CAM_OFFSET);
+lookAt.copy(player.group.position);
+
+function tick() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  /* player */
+  const dir = new THREE.Vector3();
+  if (!paused && !talking) {
+    if (keys.has('w') || keys.has('arrowup')) dir.z -= 1;
+    if (keys.has('s') || keys.has('arrowdown')) dir.z += 1;
+    if (keys.has('a') || keys.has('arrowleft')) dir.x -= 1;
+    if (keys.has('d') || keys.has('arrowright')) dir.x += 1;
+    if (dir.lengthSq() === 0 && moveTarget) {
+      dir.set(moveTarget.x - player.group.position.x, 0, moveTarget.z - player.group.position.z);
+      if (dir.length() < 0.9) { dir.set(0, 0, 0); moveTarget = null; }
+    }
+  }
+  const moving = dir.lengthSq() > 0;
+  if (moving) {
+    dir.normalize();
+    player.group.position.addScaledVector(dir, player.speed * dt);
+    resolve(player.group.position, 0.45);
+    faceTowards(player, dir.x, dir.z, dt);
+  }
+  animateWalk(player, moving, dt);
+
+  /* villagers */
+  for (const v of VILLAGERS) {
+    const p = v.group.position;
+    const toPlayer = player.group.position.clone().sub(p);
+    if (talking === v || (toPlayer.length() < 2.2 && !paused)) {
+      faceTowards(v, toPlayer.x, toPlayer.z, dt);
+      animateWalk(v, false, dt);
+      continue;
+    }
+    if (!v.target) {
+      v.wait -= dt;
+      if (v.wait <= 0) {
+        const a = Math.random() * Math.PI * 2, r = 1 + Math.random() * 3.5;
+        v.target = new THREE.Vector3(v.home[0] + Math.cos(a) * r, 0, v.home[1] + Math.sin(a) * r);
+      }
+      animateWalk(v, false, dt);
+    } else {
+      const d = v.target.clone().sub(p); d.y = 0;
+      if (d.length() < 0.3) { v.target = null; v.wait = 1.5 + Math.random() * 3; animateWalk(v, false, dt); }
+      else {
+        d.normalize();
+        const before = p.clone();
+        p.addScaledVector(d, v.speed * dt);
+        resolve(p, 0.45);
+        if (p.distanceTo(before) < v.speed * dt * 0.3) { v.target = null; v.wait = 1; }
+        faceTowards(v, d.x, d.z, dt);
+        animateWalk(v, true, dt, v.speed / 3);
+      }
+    }
+  }
+  if (talking && talking.group.position.distanceTo(player.group.position) > 3.2) closeDialog();
+
+  /* bug hover */
+  if (bug.alive) {
+    bug.position.y = 0.6 + (reduceMotion ? 0 : Math.sin(t * 3) * 0.12);
+    bug.rotation.y += dt * 1.5;
+  }
+
+  /* ambient */
+  if (!reduceMotion) {
+    const s = 1 + Math.sin(t * 1.2) * 0.012;
+    foam.scale.set(s, 1, s);
+  }
+  if (lighthouseBeam.visible) lighthouseBeam.rotation.y += dt * 0.9;
+
+  /* camera follow */
+  const k = 1 - Math.exp(-dt * 4.5);
+  camera.position.lerp(tmpCam.copy(player.group.position).add(CAM_OFFSET), k);
+  lookAt.lerp(tmpLook.copy(player.group.position).setY(1), k);
+  camera.lookAt(lookAt);
+  camera.updateMatrixWorld();
+  sun.position.set(player.group.position.x - 10, 20, player.group.position.z + 8);
+  sun.target.position.copy(player.group.position);
+  sun.target.updateMatrixWorld();
+
+  /* labels + prompt */
+  for (const v of VILLAGERS) {
+    placeLabel(v.tagEl, tmpA.copy(v.group.position).setY(2.55));
+    v.bangEl.hidden = !v.unread;
+    if (v.unread) placeLabel(v.bangEl, tmpA.copy(v.group.position).setY(3.05));
+  }
+  for (const pl of places) {
+    const near = Math.hypot(pl.pos.x - player.group.position.x, pl.pos.z - player.group.position.z) < 4.5;
+    pl.el.hidden = !near;
+    if (near) placeLabel(pl.el, pl.pos);
+  }
+  if (bug.alive) {
+    const near = Math.hypot(bug.position.x - player.group.position.x, bug.position.z - player.group.position.z) < 5;
+    bugLabel.hidden = !near;
+    if (near) placeLabel(bugLabel, tmpA.copy(bug.position).setY(1.2));
+  }
+  const near = !paused && !talking ? nearestInteractable() : null;
+  promptEl.hidden = !near;
+  if (near) promptEl.textContent = near.kind === 'villager' ? near.v.name + '와 이야기하기 · E / 탭' : '벌레 잡기 · E / 탭';
+
+  if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) toastEl.hidden = true; }
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+const tmpCam = new THREE.Vector3(), tmpLook = new THREE.Vector3(), tmpA = new THREE.Vector3();
+requestAnimationFrame(tick);
+
+/* ---------- recap / resize ---------- */
+function startGame() { recapEl.hidden = true; paused = false; renderer.domElement.focus?.(); }
+document.getElementById('btn-start').addEventListener('click', startGame);
+document.getElementById('btn-recap').addEventListener('click', (e) => { recapEl.hidden = false; paused = true; closeDialog(); e.currentTarget.blur(); });
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>

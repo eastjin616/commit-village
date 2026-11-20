@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>섬 메인 화면</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&amp;family=Gowun+Dodum&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2E2A26}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 1280px; height: 800px; position: relative; overflow: hidden; background: {{sea}}; font-family: 'Gowun Dodum', sans-serif; color: #2E2A26">
+
+  <!-- waves -->
+  <div aria-hidden="true" style="position: absolute; left: 90px; top: 120px; width: 60px; height: 6px; border-radius: 3px; background: {{wave}}"></div>
+  <div aria-hidden="true" style="position: absolute; left: 1080px; top: 180px; width: 80px; height: 6px; border-radius: 3px; background: {{wave}}"></div>
+  <div aria-hidden="true" style="position: absolute; left: 140px; top: 640px; width: 70px; height: 6px; border-radius: 3px; background: {{wave}}"></div>
+  <div aria-hidden="true" style="position: absolute; left: 1120px; top: 600px; width: 50px; height: 6px; border-radius: 3px; background: {{wave}}"></div>
+  <div aria-hidden="true" style="position: absolute; left: 980px; top: 700px; width: 90px; height: 6px; border-radius: 3px; background: {{wave}}"></div>
+
+  <!-- island: sand ring + grass -->
+  <div aria-hidden="true" style="position: absolute; left: 230px; top: 110px; width: 820px; height: 590px; border-radius: 48% 52% 46% 54% / 50% 46% 54% 50%; background: #F3E3BC; border: 4px solid #2E2A26"></div>
+  <div aria-hidden="true" style="position: absolute; left: 270px; top: 145px; width: 740px; height: 515px; border-radius: 50% 46% 52% 48% / 48% 52% 46% 52%; background: {{grass}}"></div>
+
+  <!-- dirt path -->
+  <div aria-hidden="true" style="position: absolute; left: 520px; top: 380px; width: 260px; height: 46px; border-radius: 23px; background: #E2C895"></div>
+  <div aria-hidden="true" style="position: absolute; left: 618px; top: 400px; width: 46px; height: 200px; border-radius: 23px; background: #E2C895"></div>
+
+  <!-- flower field (streak) -->
+  <div aria-hidden="true" style="position: absolute; left: 330px; top: 470px; display: grid; grid-template-columns: repeat(7, 18px); gap: 6px">
+    <div style="width: 18px; height: 18px; border-radius: 50%; background: #F7A8B8; border: 2px solid #2E2A26"></div>
+    <div style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; border: 2px solid #2E2A26"></div>
+    <div style="width: 18px; height: 18px; border-radius: 50%; background: #F2B544; border: 2px solid #2E2A26"></div>
+    <div style="width: 18px; height: 18px; border-radius: 50%; background: #F7A8B8; border: 2px solid #2E2A26"></div>
+    <div style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; border: 2px solid #2E2A26"></div>
+    <div style="width: 18px; height: 18px; border-radius: 50%; background: #F2B544; border: 2px solid #2E2A26"></div>
+    <div style="width: 18px; height: 18px; border-radius: 50%; background: #F7A8B8; border: 2px solid #2E2A26"></div>
+    <div style="width: 18px; height: 18px; border-radius: 50%; background: #F2B544; border: 2px solid #2E2A26"></div>
+    <div style="width: 18px; height: 18px; border-radius: 50%; background: #F7A8B8; border: 2px solid #2E2A26"></div>
+    <div style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; border: 2px solid #2E2A26"></div>
+    <div style="width: 18px; height: 18px; border-radius: 50%; background: #F2B544; border: 2px solid #2E2A26"></div>
+    <div style="width: 18px; height: 18px; border-radius: 50%; background: #7DBA5E; border: 2px dashed #2E2A26"></div>
+    <div style="width: 18px; height: 18px; border-radius: 50%; background: #7DBA5E; border: 2px dashed #2E2A26"></div>
+    <div style="width: 18px; height: 18px; border-radius: 50%; background: #7DBA5E; border: 2px dashed #2E2A26"></div>
+  </div>
+  <div style="position: absolute; left: 330px; top: 528px; font-size: 13px; background: #FFF8EC; border: 2px solid #2E2A26; border-radius: 8px; padding: 2px 8px">꽃밭 · 11일 연속 커밋</div>
+
+  <!-- house 1 (coral) -->
+  <div style="position: absolute; left: 360px; top: 220px; width: 110px; height: 120px">
+    <svg aria-hidden="true" width="110" height="50" viewBox="0 0 110 50" style="display: block"><path d="M4 48 L55 4 L106 48 Z" fill="#E4775B" stroke="#2E2A26" stroke-width="4" stroke-linejoin="round"></path></svg>
+    <div style="margin: -2px 12px 0; height: 66px; background: #FFF1DA; border: 4px solid #2E2A26; border-top: none; position: relative">
+      <div style="position: absolute; left: 32px; bottom: 0; width: 22px; height: 34px; background: #B98556; border: 3px solid #2E2A26; border-bottom: none; border-radius: 10px 10px 0 0"></div>
+    </div>
+  </div>
+  <!-- house 2 (mustard) -->
+  <div style="position: absolute; left: 800px; top: 230px; width: 110px; height: 120px">
+    <svg aria-hidden="true" width="110" height="50" viewBox="0 0 110 50" style="display: block"><path d="M4 48 L55 4 L106 48 Z" fill="#F2B544" stroke="#2E2A26" stroke-width="4" stroke-linejoin="round"></path></svg>
+    <div style="margin: -2px 12px 0; height: 66px; background: #FFF1DA; border: 4px solid #2E2A26; border-top: none; position: relative">
+      <div style="position: absolute; left: 32px; bottom: 0; width: 22px; height: 34px; background: #B98556; border: 3px solid #2E2A26; border-bottom: none; border-radius: 10px 10px 0 0"></div>
+    </div>
+  </div>
+
+  <!-- library (docs) -->
+  <div style="position: absolute; left: 560px; top: 190px; width: 160px; height: 150px">
+    <svg aria-hidden="true" width="160" height="46" viewBox="0 0 160 46" style="display: block"><path d="M4 44 L80 4 L156 44 Z" fill="#6E8FD6" stroke="#2E2A26" stroke-width="4" stroke-linejoin="round"></path></svg>
+    <div style="margin: -2px 10px 0; height: 92px; background: #FFF8EC; border: 4px solid #2E2A26; border-top: none; display: flex; justify-content: space-around; align-items: flex-end; padding: 0 10px; box-sizing: border-box">
+      <div style="width: 10px; height: 62px; background: #E6D7BC; border: 3px solid #2E2A26; border-bottom: none"></div>
+      <div style="width: 26px; height: 40px; background: #B98556; border: 3px solid #2E2A26; border-bottom: none; border-radius: 12px 12px 0 0"></div>
+      <div style="width: 10px; height: 62px; background: #E6D7BC; border: 3px solid #2E2A26; border-bottom: none"></div>
+    </div>
+    <div style="position: absolute; left: 34px; top: 150px; font-size: 13px; background: #FFF8EC; border: 2px solid #2E2A26; border-radius: 8px; padding: 2px 8px; white-space: nowrap">도서관 · 책 3권</div>
+  </div>
+
+  <!-- lighthouse (tests) -->
+  <div style="position: absolute; left: 900px; top: 420px; width: 70px; height: 170px">
+    <div aria-hidden="true" style="position: absolute; left: 0; top: -36px; width: 70px; height: 70px; border-radius: 50%; background: {{beam}}"></div>
+    <div aria-hidden="true" style="position: absolute; left: 17px; top: 0; width: 36px; height: 28px; background: #FFE38A; border: 4px solid #2E2A26; border-radius: 6px 6px 0 0"></div>
+    <div aria-hidden="true" style="position: absolute; left: 12px; top: 30px; width: 46px; height: 110px; background: repeating-linear-gradient(180deg, #FFFFFF 0 22px, #E4775B 22px 44px); border: 4px solid #2E2A26; box-sizing: border-box"></div>
+    <div style="position: absolute; left: -14px; top: 146px; font-size: 13px; background: #FFF8EC; border: 2px solid #2E2A26; border-radius: 8px; padding: 2px 8px; white-space: nowrap">등대 · 테스트 92%</div>
+  </div>
+
+  <!-- trees -->
+  <div aria-hidden="true" style="position: absolute; left: 300px; top: 340px; width: 54px; height: 54px; border-radius: 50%; background: #5FA347; border: 4px solid #2E2A26"></div>
+  <div aria-hidden="true" style="position: absolute; left: 950px; top: 320px; width: 48px; height: 48px; border-radius: 50%; background: #5FA347; border: 4px solid #2E2A26"></div>
+  <div aria-hidden="true" style="position: absolute; left: 740px; top: 560px; width: 58px; height: 58px; border-radius: 50%; background: #5FA347; border: 4px solid #2E2A26"></div>
+
+  <!-- bug (from fix commit) -->
+  <div style="position: absolute; left: 470px; top: 600px; display: flex; align-items: center; gap: 6px">
+    <svg role="img" aria-label="벌레" width="34" height="26" viewBox="0 0 34 26"><ellipse cx="17" cy="15" rx="12" ry="9" fill="#7A5AA6" stroke="#2E2A26" stroke-width="3"></ellipse><path d="M10 6 L6 1 M24 6 L28 1" stroke="#2E2A26" stroke-width="3" stroke-linecap="round"></path></svg>
+    <span style="font-size: 13px; background: #FFF8EC; border: 2px solid #2E2A26; border-radius: 8px; padding: 2px 8px">fix로 퇴치 가능</span>
+  </div>
+
+  <!-- villagers -->
+  <div style="position: absolute; left: 520px; top: 430px; display: flex; flex-direction: column; align-items: center; gap: 4px">
+    <div aria-hidden="true" style="width: 46px; height: 46px; border-radius: 50%; background: #F7A8B8; border: 4px solid #2E2A26; position: relative">
+      <div style="position: absolute; left: 11px; top: 16px; width: 6px; height: 8px; border-radius: 3px; background: #2E2A26"></div>
+      <div style="position: absolute; left: 25px; top: 16px; width: 6px; height: 8px; border-radius: 3px; background: #2E2A26"></div>
+    </div>
+    <span style="font-size: 12px; font-family: 'Jua', sans-serif; background: #FFF8EC; border: 2px solid #2E2A26; border-radius: 6px; padding: 0 6px">모모</span>
+  </div>
+  <div style="position: absolute; left: 690px; top: 450px; display: flex; flex-direction: column; align-items: center; gap: 4px">
+    <div aria-hidden="true" style="width: 46px; height: 46px; border-radius: 50%; background: #9CC8F0; border: 4px solid #2E2A26; position: relative">
+      <div style="position: absolute; left: 11px; top: 16px; width: 6px; height: 8px; border-radius: 3px; background: #2E2A26"></div>
+      <div style="position: absolute; left: 25px; top: 16px; width: 6px; height: 8px; border-radius: 3px; background: #2E2A26"></div>
+      <div style="position: absolute; left: 6px; top: 13px; width: 30px; height: 12px; border: 3px solid #2E2A26; border-radius: 6px; box-sizing: border-box"></div>
+    </div>
+    <span style="font-size: 12px; font-family: 'Jua', sans-serif; background: #FFF8EC; border: 2px solid #2E2A26; border-radius: 6px; padding: 0 6px">단추</span>
+  </div>
+  <div style="position: absolute; left: 430px; top: 370px; display: flex; flex-direction: column; align-items: center; gap: 4px">
+    <div aria-hidden="true" style="width: 46px; height: 46px; border-radius: 50%; background: #C6E6A4; border: 4px solid #2E2A26; position: relative">
+      <div style="position: absolute; left: 10px; top: 20px; width: 9px; height: 3px; border-radius: 2px; background: #2E2A26"></div>
+      <div style="position: absolute; left: 24px; top: 20px; width: 9px; height: 3px; border-radius: 2px; background: #2E2A26"></div>
+    </div>
+    <span style="font-size: 12px; font-family: 'Jua', sans-serif; background: #FFF8EC; border: 2px solid #2E2A26; border-radius: 6px; padding: 0 6px">느루</span>
+  </div>
+
+  <!-- player -->
+  <div style="position: absolute; left: 616px; top: 520px; display: flex; flex-direction: column; align-items: center; gap: 4px">
+    <div aria-hidden="true" style="width: 40px; height: 48px; border-radius: 20px 20px 14px 14px; background: #FFE38A; border: 4px solid #2E2A26; position: relative">
+      <div style="position: absolute; left: -4px; top: -4px; width: 40px; height: 16px; border-radius: 20px 20px 4px 4px; background: #E4775B; border: 4px solid #2E2A26"></div>
+      <div style="position: absolute; left: 9px; top: 20px; width: 6px; height: 8px; border-radius: 3px; background: #2E2A26"></div>
+      <div style="position: absolute; left: 21px; top: 20px; width: 6px; height: 8px; border-radius: 3px; background: #2E2A26"></div>
+    </div>
+    <span style="font-size: 12px; font-family: 'Jua', sans-serif; background: #2E2A26; color: #FFF8EC; border-radius: 6px; padding: 0 6px">나</span>
+  </div>
+
+  <!-- speech bubble -->
+  <div style="position: absolute; left: 330px; top: 640px; width: 620px; background: #FFF8EC; border: 4px solid #2E2A26; border-radius: 20px; padding: 16px 22px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 6px 0 #2E2A26">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <span style="font-family: 'Jua', sans-serif; font-size: 18px; background: #F7A8B8; border: 3px solid #2E2A26; border-radius: 10px; padding: 0 10px">모모</span>
+      <span style="font-size: 13px; color: #5E574F">수다쟁이 · 소문 전달 중</span>
+    </div>
+    <p style="margin: 0; font-size: 19px; line-height: 1.5">들었어? 어젯밤 섬에 <b>'토큰'</b>이라는 벌레가 나왔는데, 누가 밤 11시에 잡았대! 단추가 그러는데 테스트는 아직 안 했다나 봐.</p>
+    <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #5E574F">
+      <span style="font-family: ui-monospace, Menlo, monospace; background: #F0E6D2; border-radius: 6px; padding: 2px 8px">fix: 로그인 토큰 만료 처리</span>
+      <span>어제 23:41 · code-drive</span>
+    </div>
+  </div>
+
+  <!-- HUD top-left -->
+  <div style="position: absolute; left: 24px; top: 24px; background: #FFF8EC; border: 4px solid #2E2A26; border-radius: 16px; padding: 12px 18px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 5px 0 #2E2A26">
+    <span style="font-family: 'Jua', sans-serif; font-size: 24px">code-drive 섬</span>
+    <span style="font-size: 13px; color: #5E574F">11월 21일 토요일 · {{timeLabel}}</span>
+    <div style="display: flex; gap: 12px; font-size: 14px; margin-top: 4px">
+      <span style="display: flex; align-items: center; gap: 4px"><span aria-hidden="true" style="width: 12px; height: 12px; background: #B98556; border: 2px solid #2E2A26; border-radius: 3px"></span>목재 12</span>
+      <span style="display: flex; align-items: center; gap: 4px"><span aria-hidden="true" style="width: 12px; height: 12px; background: #B9B3A8; border: 2px solid #2E2A26; border-radius: 50%"></span>돌 7</span>
+      <span style="display: flex; align-items: center; gap: 4px"><span aria-hidden="true" style="width: 12px; height: 12px; background: #6E8FD6; border: 2px solid #2E2A26; border-radius: 2px"></span>책 3</span>
+    </div>
+  </div>
+
+  <!-- HUD top-right -->
+  <div style="position: absolute; right: 24px; top: 24px; display: flex; gap: 10px">
+    <div style="background: #FFF8EC; border: 4px solid #2E2A26; border-radius: 16px; padding: 10px 16px; display: flex; flex-direction: column; align-items: center; box-shadow: 0 5px 0 #2E2A26">
+      <span style="font-family: 'Jua', sans-serif; font-size: 26px">4</span>
+      <span style="font-size: 12px; color: #5E574F">오늘 커밋</span>
+    </div>
+    <div style="background: #F2B544; border: 4px solid #2E2A26; border-radius: 16px; padding: 10px 16px; display: flex; flex-direction: column; align-items: center; box-shadow: 0 5px 0 #2E2A26">
+      <span style="font-family: 'Jua', sans-serif; font-size: 26px">2</span>
+      <span style="font-size: 12px">새 소문</span>
+    </div>
+  </div>
+
+  <!-- construction progress -->
+  <div style="position: absolute; right: 24px; top: 130px; width: 220px; background: #FFF8EC; border: 4px solid #2E2A26; border-radius: 16px; padding: 12px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 5px 0 #2E2A26">
+    <span style="font-family: 'Jua', sans-serif; font-size: 16px">건설 중 · 공방</span>
+    <div style="height: 14px; border: 3px solid #2E2A26; border-radius: 8px; background: #F0E6D2; overflow: hidden">
+      <div style="width: 70%; height: 100%; background: #9BD17A"></div>
+    </div>
+    <span style="font-size: 12px; color: #5E574F">feat 커밋 2개 더 필요</span>
+  </div>
+
+  <!-- bottom menu -->
+  <div style="position: absolute; left: 24px; bottom: 24px; display: flex; flex-direction: column; gap: 10px">
+    <button style="width: 132px; height: 48px; font-family: 'Jua', sans-serif; font-size: 16px; color: #2E2A26; background: #FFF8EC; border: 4px solid #2E2A26; border-radius: 14px; box-shadow: 0 4px 0 #2E2A26; cursor: pointer">섬 목록</button>
+    <button style="width: 132px; height: 48px; font-family: 'Jua', sans-serif; font-size: 16px; color: #2E2A26; background: #FFF8EC; border: 4px solid #2E2A26; border-radius: 14px; box-shadow: 0 4px 0 #2E2A26; cursor: pointer">건설</button>
+    <button style="width: 132px; height: 48px; font-family: 'Jua', sans-serif; font-size: 16px; color: #2E2A26; background: #FFF8EC; border: 4px solid #2E2A26; border-radius: 14px; box-shadow: 0 4px 0 #2E2A26; cursor: pointer">꾸미기</button>
+    <button style="width: 132px; height: 48px; font-family: 'Jua', sans-serif; font-size: 16px; color: #2E2A26; background: #F2B544; border: 4px solid #2E2A26; border-radius: 14px; box-shadow: 0 4px 0 #2E2A26; cursor: pointer">소문 수첩</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"timeOfDay":{"editor":"enum","options":["day","sunset","night"],"default":"day"},"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const t = this.props.timeOfDay ?? 'day';
+    const themes = {
+      day:    { sea: '#8FD3E0', wave: '#6BBCCD', grass: '#9BD17A', beam: 'rgba(255,227,138,0)',   timeLabel: '오후 2:10' },
+      sunset: { sea: '#F0A98C', wave: '#E08B6E', grass: '#A9C46E', beam: 'rgba(255,227,138,0.45)', timeLabel: '오후 6:40' },
+      night:  { sea: '#3A4E7A', wave: '#2D3E63', grass: '#5E8A55', beam: 'rgba(255,227,138,0.75)', timeLabel: '밤 11:41' }
+    };
+    return themes[t] || themes.day;
+  }
+}
+</script>
+</body>
+</html>

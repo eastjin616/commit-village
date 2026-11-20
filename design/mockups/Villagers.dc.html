@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>주민과 소문 수첩</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&amp;family=Gowun+Dodum&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2E2A26}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 1280px; height: 800px; box-sizing: border-box; padding: 48px 64px; background: #F3E3BC; font-family: 'Gowun Dodum', sans-serif; color: #2E2A26; display: flex; gap: 32px">
+
+  <!-- left: villagers -->
+  <div style="flex: 1 1 0; display: flex; flex-direction: column; gap: 20px">
+    <h1 style="margin: 0; font-family: 'Jua', sans-serif; font-size: 40px; font-weight: 400">섬 주민</h1>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px">
+
+      <div style="background: #FFF8EC; border: 4px solid #2E2A26; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 5px 0 #2E2A26">
+        <div style="display: flex; align-items: center; gap: 12px">
+          <div aria-hidden="true" style="width: 52px; height: 52px; border-radius: 50%; background: #F7A8B8; border: 4px solid #2E2A26; position: relative; flex-shrink: 0">
+            <div style="position: absolute; left: 13px; top: 18px; width: 7px; height: 9px; border-radius: 3px; background: #2E2A26"></div>
+            <div style="position: absolute; left: 28px; top: 18px; width: 7px; height: 9px; border-radius: 3px; background: #2E2A26"></div>
+          </div>
+          <div style="display: flex; flex-direction: column">
+            <span style="font-family: 'Jua', sans-serif; font-size: 22px">모모</span>
+            <span style="font-size: 13px; color: #5E574F">수다쟁이 · 모든 소문의 시작</span>
+          </div>
+        </div>
+        <span style="font-size: 14px; line-height: 1.5">관심사: 큰 변경, 머지, 축제</span>
+      </div>
+
+      <div style="background: #FFF8EC; border: 4px solid #2E2A26; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 5px 0 #2E2A26">
+        <div style="display: flex; align-items: center; gap: 12px">
+          <div aria-hidden="true" style="width: 52px; height: 52px; border-radius: 50%; background: #9CC8F0; border: 4px solid #2E2A26; position: relative; flex-shrink: 0">
+            <div style="position: absolute; left: 13px; top: 18px; width: 7px; height: 9px; border-radius: 3px; background: #2E2A26"></div>
+            <div style="position: absolute; left: 28px; top: 18px; width: 7px; height: 9px; border-radius: 3px; background: #2E2A26"></div>
+            <div style="position: absolute; left: 7px; top: 15px; width: 34px; height: 14px; border: 3px solid #2E2A26; border-radius: 7px; box-sizing: border-box"></div>
+          </div>
+          <div style="display: flex; flex-direction: column">
+            <span style="font-family: 'Jua', sans-serif; font-size: 22px">단추</span>
+            <span style="font-size: 13px; color: #5E574F">꼼꼼이 · 등대지기</span>
+          </div>
+        </div>
+        <span style="font-size: 14px; line-height: 1.5">관심사: 테스트, 문서, fix</span>
+      </div>
+
+      <div style="background: #FFF8EC; border: 4px solid #2E2A26; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 5px 0 #2E2A26">
+        <div style="display: flex; align-items: center; gap: 12px">
+          <div aria-hidden="true" style="width: 52px; height: 52px; border-radius: 50%; background: #C6E6A4; border: 4px solid #2E2A26; position: relative; flex-shrink: 0">
+            <div style="position: absolute; left: 11px; top: 23px; width: 10px; height: 3px; border-radius: 2px; background: #2E2A26"></div>
+            <div style="position: absolute; left: 27px; top: 23px; width: 10px; height: 3px; border-radius: 2px; background: #2E2A26"></div>
+          </div>
+          <div style="display: flex; flex-direction: column">
+            <span style="font-family: 'Jua', sans-serif; font-size: 22px">느루</span>
+            <span style="font-size: 13px; color: #5E574F">느긋이 · 정원사</span>
+          </div>
+        </div>
+        <span style="font-size: 14px; line-height: 1.5">관심사: refactor, 휴식, 주말</span>
+      </div>
+
+      <div style="background: #FFF8EC; border: 4px solid #2E2A26; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 5px 0 #2E2A26">
+        <div style="display: flex; align-items: center; gap: 12px">
+          <div aria-hidden="true" style="width: 52px; height: 52px; border-radius: 50%; background: #F2B544; border: 4px solid #2E2A26; position: relative; flex-shrink: 0">
+            <div style="position: absolute; left: 12px; top: 16px; width: 9px; height: 11px; border-radius: 50%; background: #2E2A26"></div>
+            <div style="position: absolute; left: 27px; top: 16px; width: 9px; height: 11px; border-radius: 50%; background: #2E2A26"></div>
+          </div>
+          <div style="display: flex; flex-direction: column">
+            <span style="font-family: 'Jua', sans-serif; font-size: 22px">불꽃</span>
+            <span style="font-size: 13px; color: #5E574F">열정이 · 공방장</span>
+          </div>
+        </div>
+        <span style="font-size: 14px; line-height: 1.5">관심사: feat, 새 파일, 연속 커밋</span>
+      </div>
+    </div>
+
+    <div style="background: #FFF8EC; border: 4px dashed #2E2A26; border-radius: 18px; padding: 16px 18px; font-size: 14px; line-height: 1.6">
+      <b>소문은 이렇게 퍼져</b> — 커밋 하나가 소문 카드가 되고, 수다쟁이가 먼저 듣고, 하루에 한 다리씩 친한 주민에게 전해져. 전해질 때마다 주민 성격에 맞게 말투가 바뀌어.
+    </div>
+  </div>
+
+  <!-- right: rumor notebook -->
+  <div style="width: 500px; background: #FFF8EC; border: 4px solid #2E2A26; border-radius: 22px; padding: 26px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 6px 0 #2E2A26">
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <h2 style="margin: 0; font-family: 'Jua', sans-serif; font-size: 30px; font-weight: 400">소문 수첩</h2>
+      <span style="font-size: 13px; background: #F2B544; border: 2px solid #2E2A26; border-radius: 8px; padding: 2px 8px">새 소문 2</span>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 10px; padding-bottom: 16px; border-bottom: 3px dashed #CDBF9F">
+      <span style="font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: #F0E6D2; border-radius: 6px; padding: 4px 8px; align-self: flex-start">fix: 로그인 토큰 만료 처리</span>
+      <div style="display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.5">
+        <div style="display: flex; gap: 10px"><span style="font-family: 'Jua', sans-serif; width: 40px; flex-shrink: 0">모모</span><span>"들었어? 섬에 '토큰'이라는 벌레가 나왔대!"</span></div>
+        <div style="display: flex; gap: 10px"><span style="font-family: 'Jua', sans-serif; width: 40px; flex-shrink: 0">단추</span><span>"고친 건 좋은데… 테스트도 했겠지?"</span></div>
+        <div style="display: flex; gap: 10px; color: #8A8175"><span style="font-family: 'Jua', sans-serif; width: 40px; flex-shrink: 0">느루</span><span>아직 못 들음 · 내일 전해짐</span></div>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 10px; padding-bottom: 16px; border-bottom: 3px dashed #CDBF9F">
+      <span style="font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: #F0E6D2; border-radius: 6px; padding: 4px 8px; align-self: flex-start">refactor: analyzer 1,240줄 정리</span>
+      <div style="display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.5">
+        <div style="display: flex; gap: 10px"><span style="font-family: 'Jua', sans-serif; width: 40px; flex-shrink: 0">모모</span><span>"어제 땅이 엄청 흔들렸어! 너도 느꼈어?"</span></div>
+        <div style="display: flex; gap: 10px"><span style="font-family: 'Jua', sans-serif; width: 40px; flex-shrink: 0">느루</span><span>"잡초가 싹 사라졌네. 이제 좀 쉬어도 되겠다."</span></div>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px; color: #5E574F">
+      <span style="font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: #F0E6D2; border-radius: 6px; padding: 4px 8px; align-self: flex-start">docs: README 설치 가이드</span>
+      <span style="font-size: 14px">지난 소문 · 도서관에 책 1권 추가됨</span>
+    </div>
+
+    <button style="margin-top: auto; height: 50px; font-family: 'Jua', sans-serif; font-size: 17px; color: #2E2A26; background: #F2B544; border: 4px solid #2E2A26; border-radius: 14px; box-shadow: 0 4px 0 #2E2A26; cursor: pointer">지난 소문 더 보기</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

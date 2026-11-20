@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>커밋 마을 캐릭터 시트</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
+<style>
+:root { --ink:#2E2A26; --paper:#FFF8EC; --muted:#5E574F; color-scheme: light; }
+html,body{height:100%;margin:0}
+body{background:#BFE7F0;color:var(--ink);font-family:'Gowun Dodum',sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0}
+header{position:fixed;top:16px;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:4px;pointer-events:none}
+h1{margin:0;font-family:'Jua',sans-serif;font-weight:400;font-size:28px}
+header p{margin:0;font-size:14px;color:var(--muted)}
+#cards{position:fixed;left:0;right:0;bottom:16px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:0 max(16px,env(safe-area-inset-left,0px))}
+.card{background:var(--paper);border:4px solid var(--ink);border-radius:16px;box-shadow:0 5px 0 var(--ink);padding:10px 14px;display:flex;flex-direction:column;gap:2px}
+.card b{font-family:'Jua',sans-serif;font-weight:400;font-size:20px}
+.card span{font-size:13px;color:var(--muted)}
+@media (max-width:640px){#cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<header><h1>커밋 마을 캐릭터 시트 v0.2</h1><p>도형 조합 + 툰 셰이딩 + 잉크 외곽선. 프로토타입(prototype/index.html)과 같은 모델 코드.</p></header>
+<div id="cards">
+  <div class="card"><b>나</b><span>노란 곰 · 빨간 베레모 · 플레이어</span></div>
+  <div class="card"><b>모모</b><span>분홍 고양이 · 수다쟁이 · 모든 소문의 시작</span></div>
+  <div class="card"><b>단추</b><span>하늘색 곰 · 꼼꼼이 · 등대지기 · 안경</span></div>
+  <div class="card"><b>느루</b><span>연두 토끼 · 느긋이 · 정원사 · 솜꼬리</span></div>
+</div>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
+<script type="module">
+import * as THREE from 'three';
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.getElementById('stage').appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#BFE7F0');
+const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(0, 3.2, 11); camera.lookAt(0, 1.1, 0);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x9bd17a, 1.1));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-4, 8, 6); sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 }); scene.add(sun);
+/* rolling-world curvature: things beyond the focus distance bend down */
+const U = { curve: { value: 0.0045 }, focus: { value: 20.0 }, time: { value: 0 } };
+function bend(mat) {
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uCurve = U.curve;
+    shader.uniforms.uFocus = U.focus;
+    shader.vertexShader = 'uniform float uCurve;\nuniform float uFocus;\n' + shader.vertexShader.replace(
+      '#include <project_vertex>',
+      `vec4 mvPosition = vec4( transformed, 1.0 );
+      #ifdef USE_INSTANCING
+        mvPosition = instanceMatrix * mvPosition;
+      #endif
+      mvPosition = modelViewMatrix * mvPosition;
+      float cvD = max( 0.0, -mvPosition.z - uFocus );
+      mvPosition.y -= uCurve * cvD * cvD;
+      gl_Position = projectionMatrix * mvPosition;`
+    );
+  };
+  return mat;
+}
+const matCache = new Map();
+function M(color, opts) {
+  const key = color + JSON.stringify(opts || {});
+  if (!opts && matCache.has(key)) return matCache.get(key);
+  const m = bend(new THREE.MeshLambertMaterial(Object.assign({ color }, opts || {})));
+  if (!opts) matCache.set(key, m);
+  return m;
+}
+function B(color, opts) { return bend(new THREE.MeshBasicMaterial(Object.assign({ color }, opts || {}))); }
+
+function mesh(geo, mat, x = 0, y = 0, z = 0, parent = scene) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+
+/* ---------- critters (chibi toon style with ink outlines) ---------- */
+const toonGrad = (() => {
+  const t = new THREE.DataTexture(new Uint8Array([150, 210, 255]), 3, 1, THREE.RedFormat);
+  t.minFilter = THREE.NearestFilter; t.magFilter = THREE.NearestFilter; t.needsUpdate = true;
+  return t;
+})();
+const toonCache = new Map();
+function T(color) {
+  if (!toonCache.has(color)) toonCache.set(color, bend(new THREE.MeshToonMaterial({ color, gradientMap: toonGrad })));
+  return toonCache.get(color);
+}
+const outlineMat = B('#2E2A26', { side: THREE.BackSide });
+const whiteMat = B('#FFFFFF');
+const blushMat = B('#F79AAE');
+function part(geo, color, x, y, z, parent, ol = 1.08) {
+  const m = mesh(geo, T(color), x, y, z, parent);
+  if (ol) { const o = new THREE.Mesh(geo, outlineMat); o.scale.setScalar(ol); m.add(o); }
+  return m;
+}
+const sph = (r, w = 20, h = 16) => new THREE.SphereGeometry(r, w, h);
+function critter({ color, inner = '#FFC2CF', ears, glasses, hat }) {
+  const g = new THREE.Group(); scene.add(g);
+  const body = new THREE.Group(); g.add(body);
+
+  const footGeo = sph(0.14, 14, 10);
+  const footL = part(footGeo, color, -0.17, 0.1, 0.04, g, 1.14); footL.scale.set(1, 0.7, 1.3);
+  const footR = part(footGeo, color, 0.17, 0.1, 0.04, g, 1.14); footR.scale.set(1, 0.7, 1.3);
+
+  const torso = part(sph(0.34), color, 0, 0.5, 0, body); torso.scale.set(1, 0.95, 0.9);
+  const belly = mesh(sph(0.22, 16, 12), T('#FFF8EC'), 0, 0.46, 0.18, body); belly.scale.set(1, 1, 0.5); belly.castShadow = false;
+  const armGeo = sph(0.11, 12, 10);
+  const armL = part(armGeo, color, -0.36, 0.55, 0, body, 1.16); armL.scale.set(0.8, 1.25, 0.8);
+  const armR = part(armGeo, color, 0.36, 0.55, 0, body, 1.16); armR.scale.set(0.8, 1.25, 0.8);
+
+  const head = new THREE.Group(); head.position.y = 1.22; body.add(head);
+  const skull = part(sph(0.62, 28, 20), color, 0, 0, 0, head, 1.06); skull.scale.set(1.05, 0.92, 0.95);
+
+  const eyes = [];
+  for (const s of [-1, 1]) {
+    const e = new THREE.Group(); e.position.set(0.22 * s, 0.04, 0.55); head.add(e);
+    const pupil = mesh(sph(0.085, 14, 12), T('#2E2A26'), 0, 0, 0, e); pupil.scale.set(0.85, 1.15, 0.6); pupil.castShadow = false;
+    const hl = mesh(sph(0.03, 8, 6), whiteMat, 0.03, 0.045, 0.045, e); hl.castShadow = false;
+    eyes.push(e);
+  }
+  for (const s of [-1, 1]) { const b = mesh(sph(0.1, 12, 8), blushMat, 0.38 * s, -0.1, 0.47, head); b.scale.set(1, 0.55, 0.4); b.castShadow = false; }
+  const mouth = mesh(new THREE.TorusGeometry(0.055, 0.016, 6, 12, Math.PI), T('#2E2A26'), 0, -0.1, 0.585, head);
+  mouth.rotation.z = Math.PI; mouth.castShadow = false;
+
+  if (ears === 'cat') {
+    for (const s of [-1, 1]) {
+      const e = part(new THREE.ConeGeometry(0.2, 0.36, 12), color, 0.36 * s, 0.5, -0.02, head, 1.1); e.rotation.z = -0.4 * s;
+      const i = mesh(new THREE.ConeGeometry(0.11, 0.2, 10), T(inner), 0, -0.04, 0.09, e); i.castShadow = false;
+    }
+    const tail = part(new THREE.CapsuleGeometry(0.07, 0.36, 4, 8), color, 0, 0.5, -0.36, body, 1.18); tail.rotation.x = -0.9;
+  } else if (ears === 'bunny') {
+    for (const s of [-1, 1]) {
+      const e = part(new THREE.CapsuleGeometry(0.12, 0.5, 6, 10), color, 0.2 * s, 0.78, -0.05, head, 1.1); e.rotation.z = -0.18 * s;
+      const i = mesh(new THREE.CapsuleGeometry(0.06, 0.38, 4, 8), T(inner), 0, 0, 0.08, e); i.scale.z = 0.5; i.castShadow = false;
+    }
+    part(sph(0.14, 12, 10), '#FFFFFF', 0, 0.4, -0.33, body, 1.12);
+  } else if (ears === 'bear') {
+    for (const s of [-1, 1]) {
+      const e = part(sph(0.18, 14, 10), color, 0.42 * s, 0.42, 0, head, 1.1);
+      const i = mesh(sph(0.1, 12, 8), T(inner), 0, 0, 0.11, e); i.scale.z = 0.4; i.castShadow = false;
+    }
+    part(sph(0.1, 10, 8), color, 0, 0.4, -0.33, body, 1.15);
+  }
+  if (glasses) {
+    for (const s of [-1, 1]) { const ring = mesh(new THREE.TorusGeometry(0.135, 0.022, 6, 18), T('#2E2A26'), 0.22 * s, 0.04, 0.6, head); ring.castShadow = false; }
+  }
+  if (hat) {
+    const beret = part(sph(0.42, 20, 12), hat, 0.08, 0.5, -0.02, head, 1.06); beret.scale.set(1, 0.35, 1); beret.rotation.z = -0.25;
+    part(new THREE.CylinderGeometry(0.035, 0.035, 0.12, 6), hat, 0.12, 0.66, -0.02, head, 1.3);
+  }
+  return { group: g, body, head, footL, footR, armL, armR, eyes, phase: Math.random() * 6, blink: 1 + Math.random() * 3, hop: 0 };
+}
+
+
+U.curve.value = 0;
+const ground = mesh(new THREE.CylinderGeometry(7, 7, 0.4, 48), M('#9BD17A'), 0, -0.2, 0); ground.castShadow = false;
+const cast = [
+  critter({ color: '#FFE38A', ears: 'bear', hat: '#E4775B' }),
+  critter({ color: '#F7A8B8', ears: 'cat' }),
+  critter({ color: '#9CC8F0', ears: 'bear', glasses: true }),
+  critter({ color: '#C6E6A4', ears: 'bunny' })
+];
+cast.forEach((c, i) => { c.group.position.set(-3.3 + i * 2.2, 0, 0); });
+const clock = new THREE.Clock();
+function tick() {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  cast.forEach((c, i) => {
+    if (!reduceMotion) c.group.rotation.y = Math.sin(t * 0.6 + i) * 0.6;
+    c.blink -= dt; const closed = c.blink > 0 && c.blink < 0.12; if (c.blink <= 0) c.blink = 2 + Math.random() * 3;
+    c.eyes.forEach((e) => (e.scale.y = closed ? 0.12 : 1));
+    if (!reduceMotion) c.body.scale.y = 1 + Math.sin(t * 2.2 + i) * 0.025;
+  });
+  renderer.render(scene, camera); requestAnimationFrame(tick);
+}
+tick();
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+</script>
+</body>
+</html>
