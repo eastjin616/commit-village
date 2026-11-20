@@ -5,6 +5,8 @@
 커밋하면 주민들이 집을 짓고, 커밋 메시지를 읽고 수다를 떤다. 레포 하나가 섬 하나다.
 
 - 기획서: [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md)
+- 디자인 구현 안내: [DESIGN.md](DESIGN.md)
+- 아키텍처: [ARCHITECTURE.md](ARCHITECTURE.md)
 - 디자인 시안: [design/](design/)
 - 첫 3D 프로토타입: [prototype/index.html](prototype/index.html)
 - 변경 이력: [CHANGELOG.md](CHANGELOG.md)

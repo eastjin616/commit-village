@@ -1,0 +1,88 @@
+# 아키텍처
+
+## 한눈에 보기
+
+```text
+                         IPC (contextBridge)
+렌더러 src/  ↔  electron/preload.ts  ↔  electron/main.ts
+     ↑                                      ↕
+     │                                  core/  ↔  git
+     │                                      ↕
+     └── village-events.json  ←  cli/  ↔  core/
+```
+
+데스크톱은 메인이 core를 통해 Git을 읽고 IPC로 전달한다. 웹은 CLI가 생성한 JSON을 가져온다. core는 공유 이벤트 타입을 `src/shared/events.ts`에서 가져온다.
+
+## 폴더와 주요 파일
+
+| 경로 | 역할 |
+| --- | --- |
+| `src/main.ts` | 장면과 게임 시스템 연결, 입력·렌더 루프, IPC 갱신 처리 |
+| `src/world/` | `island.ts` 섬, `bend.ts` 셰이더, `timeOfDay.ts` 테마 |
+| `src/game/` | 이벤트 로딩, 이동·캐릭터, 소문·대사·자원·요약, 진행 저장 |
+| `src/ui/` | HUD·이름표·대화·요약·온보딩과 `style.css` |
+| `src/shared/` | `events.ts` 데이터 계약, `desktop.ts` preload API 타입 |
+| `core/` | `git.ts` Git 실행·동기화, `events.ts` 파싱·분류, `config.ts` 설정 |
+| `electron/` | `main.ts` 창·트레이·IPC·감시, `preload.ts` 브리지, `helpers.ts` 검증·탐색 |
+| `cli/` | `index.ts` add/list/remove/sync 명령 및 이벤트 JSON 출력 |
+| `scripts/check-desktop-package.mjs` | 패키지에 개인 이벤트 JSON이 포함되지 않았는지 검사 |
+| `design/`, `docs/`, `prototype/` | 시안, 기획 문서, 참고용 첫 프로토타입 |
+
+## 데이터 흐름
+
+1. `core/git.ts`가 `git log`의 제목·날짜·부모·numstat을 읽는다. 기본은 각 저장소의 `git user.email`과 일치하는 작성자만 대상이다. 데스크톱은 최근 30일을 동기화한다.
+2. `core/events.ts`가 빌드 산출물·락파일 등 일부 numstat을 제외하고 커밋을 파싱한다. 접두사와 메시지·경로로 `feat`, `fix`, `docs`, `test`, `refactor`, `chore`, `other`를 분류하고 태그·키워드와 집계를 만든다. 메시지는 마스킹 후 120자로 제한한다.
+3. 결과는 `VillageEvents { version: 1, generatedAt, islands }`다. 각 섬은 이름, 커밋 수, 유형별 수, 연속 일수, 유휴 일수, `events`를 갖는다. 이벤트 필드는 `id`, `at`, `type`, `tags`, `message`, `keyword`, `added`, `deleted`, `files`다.
+4. 데스크톱은 `events:get`, 웹은 `./village-events.json`으로 읽는다. 웹 JSON이 없거나 유효하지 않으면 예시 데이터를 사용한다. 웹 로더는 구조·날짜·숫자·유형을 검증한다.
+5. `rumors.ts`는 지난 날짜에 따라 주민에게 소문을 배분하고, `dialogue.ts`는 성격·이벤트로 대사를 만든다. `resources.ts`는 fix를 돌, docs를 책, 나머지를 목재로 집계한다. `recap.ts`는 마지막 방문 이후 이벤트를 고르고 UI 모듈이 표시한다.
+
+## 실시간 갱신과 IPC
+
+메인은 등록 저장소의 `git rev-parse --absolute-git-dir` 아래 `.`, `refs/heads`, `logs`를 `fs.watch`로 감시한다. 없는 경로의 감시 실패는 무시한다. 저장소 경로별 1500ms 디바운스 후 해당 섬을 다시 읽고 `events:updated`를 보낸다. 렌더러는 현재 섬 데이터·자원·소문·벌레를 갱신하고 토스트를 표시한다. 창이 숨겨졌거나 포커스가 없고 알림이 활성화된 경우 새 이벤트에 대한 시스템 알림도 표시한다.
+
+모든 invoke 핸들러는 요청자가 해당 창의 `webContents`와 메인 프레임인지 확인한다.
+
+| IPC | preload API | 입력과 처리 |
+| --- | --- | --- |
+| `events:get` | `getEvents()` | 현재 이벤트 반환 |
+| `onboarding:folder` | `getOnboardingFolder()` | `CV_ONBOARDING_SCAN`을 경로 검증 후 반환하거나 null |
+| `repos:get` | `getRepos()` | 등록 항목 반환 |
+| `repos:scan` | `scanFolder(path)` | 절대 경로, 최대 4096자, NUL 금지; 폴더를 최대 깊이 2까지 탐색, 숨김 폴더와 `node_modules` 제외 |
+| `repos:pick` | `pickFolder()` | 디렉터리 선택 대화창, 취소 시 null |
+| `repos:set` | `setRepos(paths)` | 최대 100개 배열 및 각 경로 검증; Git 최상위 경로와 일치해야 하며 경로·basename 중복 금지. 동기화 성공 후 저장 및 감시 재설정 |
+| `events:updated` | `onEventsUpdated(callback)` | 메인→렌더러 이벤트; 구독 해제 함수를 반환 |
+
+## 저장
+
+- `CV_HOME` 또는 기본 `~/.commit-village`의 `config.json`: `{ entries: [{ name, path }], notifications: boolean }`. 파일이 없으면 빈 목록과 알림 `true`; 이전 배열 형식도 읽는다. 생성 시 모드 `0o600`을 지정한다. CLI와 데스크톱이 공유한다.
+- `localStorage`의 `commit-village-progress`: `{ readRumors: string[], caughtBugs: string[], bonusStone: number, lastVisitAt: string | null }`. 소문 키는 `섬이름:주민이름:이벤트ID`, 벌레 키는 `섬이름:이벤트ID`다. 유효하지 않은 데이터는 기본값으로 대체한다.
+- `cv-selected-island`: 선택한 섬 이름 문자열. 여러 섬일 때 선택을 저장한다.
+
+## 보안과 패키징
+
+Electron 창은 `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`를 사용한다. 새 창과 탐색은 차단한다. [index.html](index.html)의 CSP는 기본·스크립트 출처를 self로 제한하고 Google Fonts 및 로컬 개발용 WebSocket 등 명시된 예외를 둔다. Git은 셸 문자열이 아닌 `execFile` 인자로 실행한다. 표시 텍스트는 추가 마스킹하고 `textContent`로 넣는다.
+
+`electron-vite`가 main·CJS preload·renderer를 빌드한다. `npm run dist`는 electron-builder로 macOS arm64 DMG를 만들고 ASAR 검사 스크립트를 실행한다. 패키지의 `files`는 `out/**/*`, `assets/**/*`, `package.json`이며 `out/renderer/village-events.json`을 제외한다. 검사 스크립트는 ASAR 목록에 `village-events.json`이 있으면 실패한다. macOS 설정은 `identity: "-"`다.
+
+## 개발 환경변수와 해시
+
+| 항목 | 동작 |
+| --- | --- |
+| `CV_HOME` | 설정 디렉터리 재지정 |
+| `CV_ONBOARDING_SCAN` | 온보딩에서 자동으로 탐색할 절대 경로 |
+| `CV_HASH` | 데스크톱 렌더러에 전달할 해시 |
+| `CV_SCREENSHOT` | 지정 경로에 창 PNG 캡처 후 앱 종료 |
+| `CV_SCREENSHOT_DELAY` | 캡처 지연 밀리초; 숫자가 아니거나 0이면 3000 |
+| `ELECTRON_RENDERER_URL` | 설정되면 해당 개발 서버 URL 로드, 아니면 빌드된 HTML 로드 |
+| `import.meta.env.DEV` | 렌더러에서 디버그 해시 허용 여부에 사용되는 Vite 값 |
+| `#play` | 요약을 건너뜀 |
+| `#talk=momo` | 요약을 건너뛰고 모모 대화 열기 |
+| `#night` | 요약을 건너뛰고 밤 테마로 시작 |
+
+해시는 데스크톱, Vite 개발 모드 또는 호스트가 `localhost`, `127.0.0.1`, `[::1]`일 때만 읽는다. 위 세 문자열을 정확히 비교한다. 임의의 `#talk=` 값이나 해시 조합은 처리하지 않는다.
+
+## 테스트와 검증
+
+Vitest 테스트는 소스 가까이에 있다. `cli/events.test.ts`와 `cli/integration.test.ts`는 이벤트 변환과 실제 Git/CLI 흐름, `electron/core.test.ts`와 `electron/desktop.test.ts`는 탐색·경로 검증·디바운스 및 데스크톱 동작을 다룬다. `src/game/*.test.ts`는 이동, 이벤트 로더, 소문·대사·자원·저장·요약·시간 로직, `src/ui/*.test.ts`는 온보딩·표시 포맷, `src/world/timeOfDay.test.ts`는 시간대 전환을 다룬다.
+
+`npm run check`는 lint, typecheck, Vitest, 웹·CLI 빌드, 데스크톱 빌드를 순서대로 실행한다. DMG 생성과 ASAR 검사는 별도 `npm run dist`에 속한다.
