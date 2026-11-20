@@ -1,43 +1,265 @@
 import * as THREE from 'three';
+import { createIsland } from './world/island';
+import { nextTime, themes, type TimeOfDay } from './world/timeOfDay';
+import { createCharacters } from './game/characters';
+import { keyDirection, resolve } from './game/movement';
+import { createLabels } from './ui/labels';
+import { createHud } from './ui/hud';
 
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.append(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9bd9ed);
-
 const camera = new THREE.PerspectiveCamera(
-  45,
+  38,
   window.innerWidth / window.innerHeight,
   0.1,
-  100,
+  300,
 );
-camera.position.set(7, 7, 9);
-camera.lookAt(0, 0, 0);
-
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(window.devicePixelRatio);
-renderer.setSize(window.innerWidth, window.innerHeight);
-document.body.appendChild(renderer.domElement);
-
-const ground = new THREE.Mesh(
-  new THREE.CylinderGeometry(4, 4, 0.3, 64),
-  new THREE.MeshStandardMaterial({ color: 0x71b86c }),
+const offset = new THREE.Vector3(0, 13, 15);
+const hemi = new THREE.HemisphereLight(0xffffff, 0x9bd17a, 1.1);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, 1.7);
+sun.position.set(-10, 20, 8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, {
+  left: -20,
+  right: 20,
+  top: 20,
+  bottom: -20,
+  near: 1,
+  far: 60,
+});
+sun.shadow.bias = -0.0008;
+scene.add(sun);
+scene.add(sun.target);
+const world = createIsland(scene);
+const { critter, animateWalk, faceTowards } = createCharacters(
+  scene,
+  world.mesh,
+  world.B,
+  () => reduceMotion.matches,
 );
-scene.add(ground);
-
-scene.add(new THREE.HemisphereLight(0xffffff, 0x58795b, 1.5));
-const sunlight = new THREE.DirectionalLight(0xffffff, 2);
-sunlight.position.set(5, 10, 7);
-scene.add(sunlight);
-
-function render(): void {
-  renderer.render(scene, camera);
+const player = critter({ color: '#FFE38A', ears: 'bear', hat: '#E4775B' });
+player.group.scale.setScalar(1.05);
+player.group.position.set(0, 0, 2);
+const labels = createLabels(camera);
+const villagers = [
+  { name: '모모', color: '#F7A8B8', ears: 'cat', home: [-4, -1], speed: 1.6 },
+  {
+    name: '단추',
+    color: '#9CC8F0',
+    ears: 'bear',
+    glasses: true,
+    home: [6, 1],
+    speed: 1.6,
+  },
+  { name: '느루', color: '#C6E6A4', ears: 'bunny', home: [-2, 2.5], speed: 1 },
+] as const;
+const residents = villagers.map((data) => {
+  const c = critter(data);
+  c.group.position.set(data.home[0], 0, data.home[1]);
+  return {
+    ...c,
+    ...data,
+    label: labels.create(data.name),
+    target: null as THREE.Vector3 | null,
+    wait: 1 + Math.random() * 2,
+  };
+});
+const places = world.places.map((place) => ({
+  ...place,
+  label: labels.create(place.text, true),
+}));
+let time: TimeOfDay = 'day';
+const setHud = createHud(() => changeTime());
+function applyTime(): void {
+  const t = themes[time];
+  scene.background = new THREE.Color(t.sky);
+  scene.fog = new THREE.Fog(t.fog, 40, 90);
+  world.waterMat.color.set(t.sea);
+  hemi.color.set(t.hemiSky);
+  hemi.groundColor.set(t.hemiGround);
+  hemi.intensity = t.hemiI;
+  sun.color.set(t.sun);
+  sun.intensity = t.sunI;
+  world.windows.forEach((w) => w.color.set(t.night ? '#FFD36B' : '#6B86B8'));
+  world.lighthouseBeam.visible = t.night;
+  world.lighthouseLamp.color.set(t.night ? '#FFF1A8' : '#FFE38A');
+  setHud(time);
 }
-
+function changeTime(): void {
+  time = nextTime(time);
+  applyTime();
+}
+applyTime();
+const keys = new Set<string>();
+let target: THREE.Vector3 | null = null;
+window.addEventListener('keydown', (event) => {
+  const key = event.key.toLowerCase();
+  if (
+    [
+      'w',
+      'a',
+      's',
+      'd',
+      'arrowup',
+      'arrowdown',
+      'arrowleft',
+      'arrowright',
+    ].includes(key)
+  ) {
+    keys.add(key);
+    target = null;
+    event.preventDefault();
+  }
+  if (key === 't' && !event.repeat) changeTime();
+  if (key === ' ' && !event.repeat && event.target === document.body) {
+    player.hop = 0.35;
+    event.preventDefault();
+  }
+});
+window.addEventListener('keyup', (event) =>
+  keys.delete(event.key.toLowerCase()),
+);
+window.addEventListener('blur', () => keys.clear());
+const ray = new THREE.Raycaster(),
+  ndc = new THREE.Vector2(),
+  plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+let down: { x: number; y: number } | null = null;
+renderer.domElement.addEventListener('pointerdown', (event) => {
+  down = { x: event.clientX, y: event.clientY };
+});
+renderer.domElement.addEventListener('pointerup', (event) => {
+  if (
+    !down ||
+    Math.hypot(event.clientX - down.x, event.clientY - down.y) > 10
+  ) {
+    down = null;
+    return;
+  }
+  down = null;
+  ndc.set(
+    (event.clientX / window.innerWidth) * 2 - 1,
+    -(event.clientY / window.innerHeight) * 2 + 1,
+  );
+  ray.setFromCamera(ndc, camera);
+  const hit = new THREE.Vector3();
+  if (ray.ray.intersectPlane(plane, hit)) target = hit;
+});
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
-  render();
 });
-
-render();
+const clock = new THREE.Clock(),
+  look = new THREE.Vector3(),
+  temp = new THREE.Vector3(),
+  desired = new THREE.Vector3(),
+  direction = new THREE.Vector3();
+camera.position.copy(player.group.position).add(offset);
+look.copy(player.group.position);
+function tick(): void {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const input = keyDirection(keys);
+  direction.set(input.x, 0, input.z);
+  if (!direction.lengthSq() && target) {
+    direction.set(
+      target.x - player.group.position.x,
+      0,
+      target.z - player.group.position.z,
+    );
+    if (direction.length() < 0.9) {
+      direction.set(0, 0, 0);
+      target = null;
+    }
+  }
+  const moving = direction.lengthSq() > 0;
+  if (moving) {
+    direction.normalize();
+    player.group.position.addScaledVector(direction, 4.6 * dt);
+    Object.assign(
+      player.group.position,
+      resolve(player.group.position, 0.45, world.obstacles),
+    );
+    faceTowards(player, direction.x, direction.z, dt);
+  }
+  animateWalk(player, moving, dt);
+  for (const v of residents) {
+    const p = v.group.position,
+      toPlayer = temp.copy(player.group.position).sub(p);
+    if (toPlayer.length() < 2.2) {
+      faceTowards(v, toPlayer.x, toPlayer.z, dt);
+      animateWalk(v, false, dt);
+    } else if (!v.target) {
+      v.wait -= dt;
+      if (v.wait <= 0) {
+        const a = Math.random() * Math.PI * 2,
+          r = 1 + Math.random() * 3.5;
+        v.target = new THREE.Vector3(
+          v.home[0] + Math.cos(a) * r,
+          0,
+          v.home[1] + Math.sin(a) * r,
+        );
+      }
+      animateWalk(v, false, dt);
+    } else {
+      direction.copy(v.target).sub(p);
+      direction.y = 0;
+      if (direction.length() < 0.3) {
+        v.target = null;
+        v.wait = 1.5 + Math.random() * 3;
+        animateWalk(v, false, dt);
+      } else {
+        direction.normalize();
+        const before = p.clone();
+        p.addScaledVector(direction, v.speed * dt);
+        Object.assign(p, resolve(p, 0.45, world.obstacles));
+        if (p.distanceTo(before) < v.speed * dt * 0.3) {
+          v.target = null;
+          v.wait = 1;
+        }
+        faceTowards(v, direction.x, direction.z, dt);
+        animateWalk(v, true, dt, v.speed / 3);
+      }
+    }
+  }
+  if (!reduceMotion.matches) {
+    const s = 1 + Math.sin(clock.elapsedTime * 1.2) * 0.012;
+    world.foam.scale.set(s, 1, s);
+    if (world.lighthouseBeam.visible)
+      world.lighthouseBeam.rotation.y += dt * 0.9;
+  }
+  const k = 1 - Math.exp(-dt * 4.5);
+  camera.position.lerp(desired.copy(player.group.position).add(offset), k);
+  look.lerp(desired.copy(player.group.position).setY(1), k);
+  camera.lookAt(look);
+  camera.updateMatrixWorld();
+  sun.position.set(
+    player.group.position.x - 10,
+    20,
+    player.group.position.z + 8,
+  );
+  sun.target.position.copy(player.group.position);
+  sun.target.updateMatrixWorld();
+  for (const v of residents)
+    labels.update(v.label, temp.copy(v.group.position).setY(2.55));
+  for (const p of places) {
+    const near =
+      Math.hypot(
+        p.pos.x - player.group.position.x,
+        p.pos.z - player.group.position.z,
+      ) < 4.5;
+    p.label.hidden = !near;
+    if (near) labels.update(p.label, p.pos);
+  }
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
