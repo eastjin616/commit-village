@@ -5,6 +5,18 @@ import {
   safeText,
   type Personality,
 } from '../game/dialogue';
+export function formatDialogTime(date: Date, now: Date): string {
+  const day = (value: Date) =>
+    Date.UTC(value.getFullYear(), value.getMonth(), value.getDate());
+  const elapsed = (day(now) - day(date)) / 86400000;
+  if (elapsed === 0 || elapsed === 1) {
+    const hours = String(date.getHours()).padStart(2, '0');
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    return `${elapsed === 0 ? '오늘' : '어제'} ${hours}:${minutes}`;
+  }
+  if (elapsed >= 2 && elapsed < 7) return `${elapsed}일 전`;
+  return `${date.getMonth() + 1}월 ${date.getDate()}일`;
+}
 export function createDialog(island: string, onRead: (id: string) => void) {
   const box = document.createElement('div');
   box.id = 'dialog';
@@ -34,7 +46,7 @@ export function createDialog(island: string, onRead: (id: string) => void) {
       onRead(event.id);
       const source = document.createElement('div');
       source.className = 'source';
-      source.textContent = `${safeText(event.message)} · ${new Date(event.at).toLocaleString('ko-KR')} · ${safeText(island)}`;
+      source.textContent = `${safeText(event.message)} · ${formatDialogTime(new Date(event.at), new Date())} · ${safeText(island)}`;
       box.append(source);
     }
     const next = document.createElement('small');

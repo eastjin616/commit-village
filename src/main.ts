@@ -3,7 +3,7 @@ import { createIsland } from './world/island';
 import { nextTime, themes, type TimeOfDay } from './world/timeOfDay';
 import { createCharacters } from './game/characters';
 import { keyDirection, resolve } from './game/movement';
-import { createLabels } from './ui/labels';
+import { createLabels, residentLabel } from './ui/labels';
 import { createHud } from './ui/hud';
 import { loadEvents } from './game/events-loader';
 import { knownRumors } from './game/rumors';
@@ -407,7 +407,11 @@ async function start(): Promise<void> {
       const unread = (rumors[v.name] ?? []).some(
         (event) => !progress.readRumors.includes(rumorKey(v.name, event.id)),
       );
-      v.label.textContent = `${unread ? '! ' : ''}${v.name}`;
+      v.label.textContent = residentLabel(
+        v.name,
+        unread,
+        dialog.isOpen() && talking === v,
+      );
       labels.update(v.label, temp.copy(v.group.position).setY(2.55));
     }
     const nearby = residents.find(

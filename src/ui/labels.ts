@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { U } from '../world/bend';
 
+export function residentLabel(name: string, unread: boolean, talking: boolean) {
+  return `${unread && !talking ? '! ' : ''}${name}`;
+}
+
 export function createLabels(camera: THREE.Camera) {
   const container = document.createElement('div');
   container.id = 'labels';
