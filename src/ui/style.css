@@ -114,7 +114,9 @@ canvas {
 #dialog small {
   color: #6b6259;
   font-size: 12px;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 #dialog small {
   display: block;
@@ -214,14 +216,16 @@ button,
   box-sizing: border-box;
   width: min(560px, 100%);
   max-height: 100%;
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   padding: 32px;
 }
 .onboarding-card h1 {
   margin: 0 0 8px;
   font-size: 28px;
 }
-.onboarding-card > p {
+.onboarding-header > p {
   line-height: 1.6;
 }
 .onboarding-card .btn {
@@ -237,9 +241,41 @@ button,
   font-size: 13px;
   overflow-wrap: anywhere;
 }
+.onboarding-controls {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.onboarding-controls button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #5a694e;
+  cursor: pointer;
+}
+.onboarding-controls button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 .onboarding-list {
   display: grid;
+  align-content: start;
   gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.onboarding-footer {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px 16px;
+  padding-top: 16px;
+}
+.onboarding-guidance {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #6b6259;
+  font-size: 14px;
 }
 .onboarding-repo {
   display: flex;
@@ -273,7 +309,7 @@ button,
 }
 .onboarding-card .onboarding-start {
   display: block;
-  margin: 24px 0 0 auto;
+  margin: 0;
   background: #a7d28c;
 }
 .onboarding-start:disabled {
