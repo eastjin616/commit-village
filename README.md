@@ -46,5 +46,6 @@ Node.js 22 이상에서 다음 명령을 실행한다.
 ```bash
 npm install
 npm run dev
+npm run cv -- add ../code-drive
 npm run check
 ```

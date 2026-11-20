@@ -6,3 +6,5 @@ coverage/
 .env
 .env.*
 village-events.json
+.cv-home/
+dist-cli/

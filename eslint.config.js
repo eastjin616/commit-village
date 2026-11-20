@@ -3,8 +3,17 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist/**', 'node_modules/**', 'prototype/**', 'design/**'] },
+  {
+    ignores: [
+      'dist/**',
+      'node_modules/**',
+      'prototype/**',
+      'design/**',
+      'dist-cli/**',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   { languageOptions: { globals: { ...globals.browser } } },
+  { files: ['cli/**/*.ts'], languageOptions: { globals: { ...globals.node } } },
 );
