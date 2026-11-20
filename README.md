@@ -41,13 +41,14 @@
 
 ## 개발 시작
 
-Node.js 22 이상에서 다음 명령을 실행한다. 저장소를 등록한 뒤 `npm run cv -- sync`와 `npm run dev`를 차례로 실행하면 내 커밋을 볼 수 있다.
+Node.js 22 이상에서 설치한 뒤 데스크톱 앱을 실행한다. 처음 실행하면 폴더를 선택하고 저장소를 등록할 수 있다. 앱이 Git 기록을 직접 읽고 변경을 자동 반영한다.
 
 ```bash
 npm install
-npm run dev
-npm run cv -- add ../code-drive
+npm run desktop
 npm run check
 ```
+
+`npm run desktop:build`는 설치 파일 없이 데스크톱 번들을 만든다. 웹 개발 서버는 `npm run dev`, CLI는 `npm run cv -- add <경로>` 및 `npm run cv -- sync`로 사용할 수 있다. 설정은 CLI와 공유하며 `CV_HOME`으로 위치를 바꿀 수 있다.
 
 개발 서버와 로컬 preview에서 `#play`는 요약을 닫고, `#talk=momo`는 모모의 대화를 열며, `#night`는 밤 테마를 표시한다.

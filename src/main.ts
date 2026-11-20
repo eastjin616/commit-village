@@ -11,11 +11,18 @@ import { resources } from './game/resources';
 import { browserStorage, loadSave, saveProgress } from './game/save';
 import { createDialog } from './ui/dialog';
 import { createRecap } from './ui/recap';
+import { onboarding } from './ui/onboarding';
 
 async function start(): Promise<void> {
+  if (window.village && !(await window.village.getRepos()).length)
+    await onboarding(window.village);
   const loaded = await loadEvents();
-  const island =
-    loaded.data.islands[0] ??
+  let allIslands = loaded.data.islands;
+  let island =
+    allIslands.find(
+      (item) => item.name === localStorage.getItem('cv-selected-island'),
+    ) ??
+    allIslands[0] ??
     (() => {
       throw new Error('섬 데이터가 없습니다.');
     })();
@@ -23,11 +30,12 @@ async function start(): Promise<void> {
   const progress = loadSave(storage);
   const now = new Date().toISOString();
   const debugHash =
+    window.village ||
     import.meta.env.DEV ||
     ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
       ? location.hash
       : '';
-  const totals = resources(island.events);
+  let totals = resources(island.events);
   const recap = createRecap(
     island,
     progress.lastVisitAt,
@@ -133,7 +141,7 @@ async function start(): Promise<void> {
       totals.books,
     );
   updateResources();
-  const rumors = knownRumors(
+  let rumors = knownRumors(
     island.events,
     villagers.map((v) => v.name),
     new Date().toISOString(),
@@ -160,22 +168,33 @@ async function start(): Promise<void> {
       );
     }
   }
-  const bugEvents = island.events
-    .filter((event) => event.type === 'fix')
-    .sort((a, b) => b.at.localeCompare(a.at))
-    .slice(0, 3);
-  const bugs = bugEvents
-    .filter((event) => !progress.caughtBugs.includes(bugKey(event.id)))
-    .map((event, i) => {
-      const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(0.28, 12, 8),
-        new THREE.MeshToonMaterial({ color: '#8865a8' }),
+  let bugs: { event: (typeof island.events)[number]; mesh: THREE.Mesh }[] = [];
+  function updateBugs() {
+    bugs.forEach(({ mesh }) => {
+      scene.remove(mesh);
+      mesh.geometry.dispose();
+      (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach(
+        (material) => material.dispose(),
       );
-      mesh.scale.set(1, 0.65, 1.3);
-      mesh.position.set(-2 + i * 2, 0.3, 4);
-      scene.add(mesh);
-      return { event, mesh };
     });
+    const bugEvents = island.events
+      .filter((event) => event.type === 'fix')
+      .sort((a, b) => b.at.localeCompare(a.at))
+      .slice(0, 3);
+    bugs = bugEvents
+      .filter((event) => !progress.caughtBugs.includes(bugKey(event.id)))
+      .map((event, i) => {
+        const mesh = new THREE.Mesh(
+          new THREE.SphereGeometry(0.28, 12, 8),
+          new THREE.MeshToonMaterial({ color: '#8865a8' }),
+        );
+        mesh.scale.set(1, 0.65, 1.3);
+        mesh.position.set(-2 + i * 2, 0.3, 4);
+        scene.add(mesh);
+        return { event, mesh };
+      });
+  }
+  updateBugs();
   const prompt = document.createElement('button');
   prompt.id = 'prompt';
   prompt.hidden = true;
@@ -184,6 +203,50 @@ async function start(): Promise<void> {
   toast.id = 'toast';
   toast.hidden = true;
   document.body.append(toast);
+  function applyIsland(next: typeof island) {
+    island = next;
+    hud.setIsland(island.name);
+    dialog.setIsland(island.name);
+    totals = resources(island.events);
+    updateResources();
+    rumors = knownRumors(
+      island.events,
+      villagers.map((v) => v.name),
+      new Date().toISOString(),
+    );
+    updateBugs();
+    dialog.close();
+    talking = null;
+  }
+  if (allIslands.length > 1) {
+    const select = document.createElement('select');
+    select.setAttribute('aria-label', '섬 선택');
+    for (const item of allIslands) {
+      const option = document.createElement('option');
+      option.value = item.name;
+      option.textContent = item.name;
+      select.append(option);
+    }
+    select.value = island.name;
+    select.onchange = () => {
+      const next = allIslands.find((item) => item.name === select.value);
+      if (next) {
+        localStorage.setItem('cv-selected-island', next.name);
+        applyIsland(next);
+      }
+    };
+    document.getElementById('hud')?.append(select);
+  }
+  window.village?.onEventsUpdated((data) => {
+    allIslands = data.islands;
+    const next = allIslands.find((item) => item.name === island.name);
+    if (next) applyIsland(next);
+    toast.textContent = '방금 커밋이 들어왔어!';
+    toast.hidden = false;
+    window.setTimeout(() => {
+      toast.hidden = true;
+    }, 2500);
+  });
   function interact() {
     if (recap.isOpen()) return;
     if (dialog.isOpen()) {

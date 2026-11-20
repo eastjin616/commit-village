@@ -25,6 +25,7 @@ export function createDialog(island: string, onRead: (id: string) => void) {
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-live', 'polite');
   document.body.append(box);
+  let currentIsland = island;
   let items: VillageEvent[] = [];
   let index = 0;
   let name = '';
@@ -46,7 +47,7 @@ export function createDialog(island: string, onRead: (id: string) => void) {
       onRead(event.id);
       const source = document.createElement('div');
       source.className = 'source';
-      source.textContent = `${safeText(event.message)} · ${formatDialogTime(new Date(event.at), new Date())} · ${safeText(island)}`;
+      source.textContent = `${safeText(event.message)} · ${formatDialogTime(new Date(event.at), new Date())} · ${safeText(currentIsland)}`;
       box.append(source);
     }
     const next = document.createElement('small');
@@ -79,6 +80,9 @@ export function createDialog(island: string, onRead: (id: string) => void) {
       show();
     },
     close,
+    setIsland(value: string) {
+      currentIsland = value;
+    },
     advance,
     isOpen: () => !box.hidden,
   };

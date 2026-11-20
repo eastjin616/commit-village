@@ -92,12 +92,20 @@ export function parseEvents(raw: string): {
   }
   return { data: sampleEvents, sample: true };
 }
-export async function loadEvents(): Promise<{
+export async function loadEvents(
+  desktop:
+    { getEvents(): Promise<VillageEvents> } | undefined = typeof window ===
+  'undefined'
+    ? undefined
+    : window.village,
+  fetcher: typeof fetch = fetch,
+): Promise<{
   data: VillageEvents;
   sample: boolean;
 }> {
+  if (desktop) return { data: await desktop.getEvents(), sample: false };
   try {
-    const response = await fetch('./village-events.json');
+    const response = await fetcher('./village-events.json');
     if (response.ok) return parseEvents(await response.text());
   } catch {
     /* use sample */

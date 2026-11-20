@@ -8,3 +8,4 @@ coverage/
 village-events.json
 .cv-home/
 dist-cli/
+out/

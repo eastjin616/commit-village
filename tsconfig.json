@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "cli"]
+  "include": ["src", "cli", "core", "electron", "electron.vite.config.ts"]
 }

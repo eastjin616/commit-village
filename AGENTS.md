@@ -15,6 +15,7 @@
 | `prototype/` | 첫 3D 프로토타입 (참고용, 단일 HTML) | 수정 금지 |
 | `src/` | 게임 클라이언트 (TypeScript + Three.js) | 개발 대상 |
 | `cli/` | `cv` CLI (git log → 이벤트 JSON) | 개발 대상 |
+| `electron/` | 데스크톱 앱 메인·프리로드 프로세스 | 개발 대상 |
 
 캐릭터·섬 모델과 셰이더(굴러가는 세계 효과, 툰 셰이딩, 잉크 외곽선)는 `prototype/index.html`의 구현을 기준으로 옮긴다.
 

@@ -25,6 +25,9 @@ export function createHud(onTime: () => void, island: string, sample: boolean) {
     'WASD·방향키로 걷기 · 땅을 클릭해 이동 · E / 탭으로 대화 · 스페이스로 점프 · T로 시간 바꾸기';
   document.body.append(hud, button, hint);
   return {
+    setIsland(island: string) {
+      name.textContent = island + (sample ? ' · 예시 데이터' : '');
+    },
     setTime(time: TimeOfDay) {
       clock.textContent = themes[time].label;
     },

@@ -10,10 +10,19 @@ export default tseslint.config(
       'prototype/**',
       'design/**',
       'dist-cli/**',
+      'out/**',
     ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   { languageOptions: { globals: { ...globals.browser } } },
-  { files: ['cli/**/*.ts'], languageOptions: { globals: { ...globals.node } } },
+  {
+    files: [
+      'cli/**/*.ts',
+      'core/**/*.ts',
+      'electron/**/*.ts',
+      'electron.vite.config.ts',
+    ],
+    languageOptions: { globals: { ...globals.node } },
+  },
 );
