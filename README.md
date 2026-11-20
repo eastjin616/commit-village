@@ -52,3 +52,9 @@ npm run check
 `npm run desktop:build`는 설치 파일 없이 데스크톱 번들을 만든다. 웹 개발 서버는 `npm run dev`, CLI는 `npm run cv -- add <경로>` 및 `npm run cv -- sync`로 사용할 수 있다. 설정은 CLI와 공유하며 `CV_HOME`으로 위치를 바꿀 수 있다.
 
 개발 서버와 로컬 preview에서 `#play`는 요약을 닫고, `#talk=momo`는 모모의 대화를 열며, `#night`는 밤 테마를 표시한다.
+
+## 설치 파일
+
+Apple Silicon Mac에서 `npm run dist`를 실행하면 `dist/`에 DMG가 생성된다. DMG를 열어 커밋 마을을 응용 프로그램 폴더로 옮긴다. 서명과 공증이 없으므로 첫 실행에는 앱을 우클릭하고 **열기**를 선택한다.
+
+창을 닫아도 메뉴바에 앱이 남는다. 메뉴바에서 마을을 다시 열거나 동기화, 새 소문 알림, 로그인 시 자동 실행을 설정하고 종료할 수 있다.

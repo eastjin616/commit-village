@@ -18,7 +18,8 @@
     "cv": "tsx cli/index.ts",
     "desktop": "electron-vite dev",
     "desktop:build": "electron-vite build",
-    "postinstall": "install-electron"
+    "postinstall": "install-electron",
+    "dist": "npm run desktop:build && electron-builder --mac dmg --arm64 && node scripts/check-desktop-package.mjs"
   },
   "dependencies": {
     "three": "~0.160.1"
@@ -28,6 +29,7 @@
     "@types/node": "^26.6.6",
     "@types/three": "~0.160.0",
     "electron": "^45.4.1",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "esbuild": "^0.28.2",
     "eslint": "^9.0.0",
@@ -42,5 +44,33 @@
   "bin": {
     "cv": "./dist-cli/index.js"
   },
-  "main": "out/main/main.js"
+  "main": "out/main/main.js",
+  "build": {
+    "appId": "com.commitvillage.app",
+    "productName": "Commit Village",
+    "artifactName": "commit-village-${version}-${arch}.${ext}",
+    "files": [
+      "out/**/*",
+      "!out/renderer/village-events.json",
+      "assets/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "icon": "assets/icon.png",
+      "category": "public.app-category.games",
+      "identity": "-",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "extendInfo": {
+        "CFBundleDisplayName": "커밋 마을"
+      }
+    },
+    "executableName": "commit-village"
+  }
 }

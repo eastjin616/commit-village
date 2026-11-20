@@ -200,3 +200,83 @@ button,
 #dialog strong {
   font-family: 'Jua', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
 }
+
+#onboarding {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #8fd3e0;
+}
+.onboarding-card {
+  box-sizing: border-box;
+  width: min(560px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 32px;
+}
+.onboarding-card h1 {
+  margin: 0 0 8px;
+  font-size: 28px;
+}
+.onboarding-card > p {
+  line-height: 1.6;
+}
+.onboarding-card .btn {
+  position: static;
+  border-width: 3px;
+  font-size: 17px;
+}
+.onboarding-choose {
+  background: #f3c66d;
+}
+.onboarding-path {
+  color: #6b6259;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.onboarding-list {
+  display: grid;
+  gap: 8px;
+}
+.onboarding-repo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: #f4ead9;
+  border: 2px solid #d9c9b4;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.onboarding-repo input {
+  width: 20px;
+  height: 20px;
+  accent-color: #688d51;
+}
+.onboarding-repo strong,
+.onboarding-repo small {
+  display: block;
+}
+.onboarding-repo small {
+  margin-top: 3px;
+  color: #6b6259;
+}
+.onboarding-message {
+  color: #6b6259;
+  font-size: 14px;
+}
+.onboarding-message:empty {
+  display: none;
+}
+.onboarding-card .onboarding-start {
+  display: block;
+  margin: 24px 0 0 auto;
+  background: #a7d28c;
+}
+.onboarding-start:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

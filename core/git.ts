@@ -1,9 +1,9 @@
 import { execFile } from 'node:child_process';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { parseGitLog, summarize } from './events';
+import { readConfig, writeConfig } from './config';
 import type { Island } from '../src/shared/events';
 
 const exec = promisify(execFile);
@@ -21,34 +21,18 @@ export async function git(path: string, args: string[]): Promise<string> {
   return stdout;
 }
 export async function load(): Promise<Entry[]> {
-  let raw: string;
-  try {
-    raw = await readFile(configPath, 'utf8');
-  } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT')
-      return [];
-    throw error;
-  }
-  const parsed: unknown = JSON.parse(raw);
-  if (
-    !Array.isArray(parsed) ||
-    !parsed.every(
-      (e: unknown) =>
-        typeof e === 'object' &&
-        e !== null &&
-        'name' in e &&
-        typeof e.name === 'string' &&
-        'path' in e &&
-        typeof e.path === 'string',
-    )
-  )
-    throw new Error('설정 파일 형식이 올바르지 않습니다.');
-  return parsed;
+  return (await readConfig(configPath)).entries;
 }
 export async function save(entries: Entry[]): Promise<void> {
-  await mkdir(home, { recursive: true });
-  await writeFile(configPath, `${JSON.stringify(entries, null, 2)}\n`, {
-    mode: 0o600,
+  await writeConfig(configPath, { ...(await readConfig(configPath)), entries });
+}
+export async function loadNotifications(): Promise<boolean> {
+  return (await readConfig(configPath)).notifications;
+}
+export async function saveNotifications(notifications: boolean): Promise<void> {
+  await writeConfig(configPath, {
+    ...(await readConfig(configPath)),
+    notifications,
   });
 }
 export async function syncEntries(

@@ -14,8 +14,11 @@ import { createRecap } from './ui/recap';
 import { onboarding } from './ui/onboarding';
 
 async function start(): Promise<void> {
-  if (window.village && !(await window.village.getRepos()).length)
-    await onboarding(window.village);
+  if (window.village) {
+    const folder = await window.village.getOnboardingFolder();
+    if (folder || !(await window.village.getRepos()).length)
+      await onboarding(window.village, folder);
+  }
   const loaded = await loadEvents();
   let allIslands = loaded.data.islands;
   let island =

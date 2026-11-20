@@ -1,5 +1,6 @@
 import type { VillageEvents } from './events';
 export interface VillageApi {
+  getOnboardingFolder(): Promise<string | null>;
   getEvents(): Promise<VillageEvents>;
   getRepos(): Promise<{ name: string; path: string }[]>;
   scanFolder(

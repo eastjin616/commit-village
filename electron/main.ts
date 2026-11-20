@@ -1,8 +1,26 @@
-import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  nativeImage,
+  Notification,
+  Tray,
+} from 'electron';
 import { watch, type FSWatcher } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
-import { load, save, git, syncEntries, type Entry } from '../core/git';
+import {
+  load,
+  save,
+  git,
+  syncEntries,
+  loadNotifications,
+  saveNotifications,
+  type Entry,
+} from '../core/git';
+import { createNotification, shouldHideOnClose } from './desktop';
 import {
   debounceByKey,
   scanFolder,
@@ -13,6 +31,54 @@ import type { VillageEvents } from '../src/shared/events';
 
 let window: BrowserWindow;
 let entries: Entry[] = [];
+let tray: Tray;
+let quitting = false;
+let notifications = true;
+function openWindow(): void {
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
+}
+function updateTray(): void {
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: '마을 열기', click: openWindow },
+      {
+        label: '지금 동기화',
+        click: () => {
+          void refreshAll().catch(console.error);
+        },
+      },
+      {
+        label: '새 소문 알림',
+        type: 'checkbox',
+        checked: notifications,
+        click: (item) => {
+          notifications = item.checked;
+          void saveNotifications(notifications).catch(console.error);
+        },
+      },
+      {
+        label: '로그인 시 자동 실행',
+        type: 'checkbox',
+        checked: app.getLoginItemSettings().openAtLogin,
+        click: (item) => {
+          app.setLoginItemSettings({ openAtLogin: item.checked });
+          updateTray();
+        },
+      },
+      { type: 'separator' },
+      {
+        label: '종료',
+        click: () => {
+          quitting = true;
+          app.quit();
+        },
+      },
+    ]),
+  );
+}
+
 const events: VillageEvents = {
   version: 1,
   generatedAt: new Date().toISOString(),
@@ -36,27 +102,41 @@ async function syncAll(): Promise<void> {
   events.islands = [];
   for (const entry of entries) await sync(entry);
 }
+async function refresh(entry: Entry): Promise<void> {
+  const index = entries.findIndex((item) => item.path === entry.path);
+  const previous = new Set(
+    events.islands[index]?.events.map((event) => event.id) ?? [],
+  );
+  await sync(entry);
+  const island = events.islands[index];
+  if (!island) return;
+  const added = island.events.filter((event) => !previous.has(event.id));
+  window.webContents.send('events:updated', events);
+  if (
+    notifications &&
+    (!window.isVisible() || !window.isFocused()) &&
+    Notification.isSupported()
+  ) {
+    const content = createNotification(
+      island.name,
+      added.map((event) => event.keyword),
+    );
+    if (content) {
+      const notification = new Notification(content);
+      notification.on('click', openWindow);
+      notification.show();
+    }
+  }
+}
+async function refreshAll(): Promise<void> {
+  for (const entry of entries) await refresh(entry);
+}
 async function watchRepos(): Promise<void> {
   watchers.forEach((watcher) => watcher.close());
   watchers = [];
   const schedule = debounceByKey((path) => {
     const entry = entries.find((item) => item.path === path);
-    if (entry) {
-      const previous = events.islands
-        .find((island) => island.name === entry.name)
-        ?.events.map((event) => event.id)
-        .join(',');
-      void sync(entry)
-        .then(() => {
-          const current = events.islands
-            .find((island) => island.name === entry.name)
-            ?.events.map((event) => event.id)
-            .join(',');
-          if (current !== previous)
-            window.webContents.send('events:updated', events);
-        })
-        .catch(console.error);
-    }
+    if (entry) void refresh(entry).catch(console.error);
   }, 1500);
   for (const entry of entries) {
     const dir = (
@@ -82,6 +162,7 @@ app
   .whenReady()
   .then(async () => {
     entries = await load();
+    notifications = await loadNotifications();
     await syncAll();
     window = new BrowserWindow({
       width: 1280,
@@ -93,11 +174,31 @@ app
         sandbox: true,
       },
     });
+    window.on('close', (event) => {
+      if (shouldHideOnClose(quitting)) {
+        event.preventDefault();
+        window.hide();
+      }
+    });
+    const icon = nativeImage.createFromPath(
+      resolve(app.getAppPath(), 'assets/trayTemplate.png'),
+    );
+    if (process.platform === 'darwin') icon.setTemplateImage(true);
+    tray = new Tray(icon);
+    tray.setToolTip('커밋 마을');
+    tray.on('click', openWindow);
+    updateTray();
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     window.webContents.on('will-navigate', (event) => event.preventDefault());
     ipcMain.handle('events:get', (event) => {
       trusted(event);
       return events;
+    });
+    ipcMain.handle('onboarding:folder', (event) => {
+      trusted(event);
+      return process.env.CV_ONBOARDING_SCAN
+        ? validatePath(process.env.CV_ONBOARDING_SCAN)
+        : null;
     });
     ipcMain.handle('repos:get', (event) => {
       trusted(event);
@@ -151,15 +252,28 @@ app
         { hash: hash.replace(/^#/, '') },
       );
     if (process.env.CV_SCREENSHOT)
-      setTimeout(() => {
-        void window.webContents
-          .capturePage()
-          .then((image) => writeFile(process.env.CV_SCREENSHOT!, image.toPNG()))
-          .finally(() => app.quit());
-      }, Number(process.env.CV_SCREENSHOT_DELAY) || 3000);
+      setTimeout(
+        () => {
+          void window.webContents
+            .capturePage()
+            .then((image) =>
+              writeFile(process.env.CV_SCREENSHOT!, image.toPNG()),
+            )
+            .finally(() => {
+              quitting = true;
+              app.quit();
+            });
+        },
+        Number(process.env.CV_SCREENSHOT_DELAY) || 3000,
+      );
   })
   .catch((error: unknown) => {
     console.error(error);
     app.quit();
   });
-app.on('window-all-closed', () => app.quit());
+app.on('before-quit', () => {
+  quitting = true;
+});
+app.on('activate', () => {
+  if (window) openWindow();
+});
