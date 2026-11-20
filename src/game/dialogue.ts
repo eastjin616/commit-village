@@ -30,6 +30,8 @@ export function dialogue(
 ): string {
   const keyword = safeText(event.keyword.trim()).slice(0, 30);
   let subject = subjects[event.type];
+  if (event.kind === 'build' && event.build)
+    return voices[personality](`새 ${safeText(event.build)}이 완성됐대`);
   if (event.tags.includes('merge'))
     subject = '함께 만든 일을 합쳐서 축제가 열린대';
   else if (event.tags.includes('big'))

@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 import { bend } from './bend';
+import type {
+  Landmark,
+  LandmarkState,
+} from '../game/construction/construction';
 import { islandShape, islandRadiusAt, type Obstacle } from '../game/movement';
 export function createIsland(scene: THREE.Scene) {
   const matCache = new Map<string, THREE.MeshLambertMaterial>();
@@ -160,7 +164,7 @@ export function createIsland(scene: THREE.Scene) {
       );
     mesh(new THREE.BoxGeometry(0.9, 1.3, 0.1), M('#B98556'), 0, 0.65, 1.41, g);
     obstacles.push({ x, z, r: 2.4 });
-    places.push({ pos: new THREE.Vector3(x, 4.0, z), text: '도서관' });
+    return g;
   }
   let lighthouseBeam!: THREE.Mesh;
   let lighthouseLamp!: THREE.MeshBasicMaterial;
@@ -205,7 +209,7 @@ export function createIsland(scene: THREE.Scene) {
     lighthouseBeam.visible = false;
     g.add(lighthouseBeam);
     obstacles.push({ x, z, r: 1.1 });
-    places.push({ pos: new THREE.Vector3(x, 5.6, z), text: '등대' });
+    return g;
   }
   function tent(x: number, z: number) {
     const t = mesh(
@@ -223,28 +227,57 @@ export function createIsland(scene: THREE.Scene) {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     scene.add(g);
-    mesh(new THREE.BoxGeometry(2.8, 1.3, 2.4), M('#E9C9A0'), 0, 0.65, 0, g);
-    const pole = new THREE.CylinderGeometry(0.07, 0.07, 2.6, 6);
-    for (const [px, pz] of [
-      [-1.5, -1.3],
-      [1.5, -1.3],
-      [-1.5, 1.3],
-      [1.5, 1.3],
-    ] as const)
-      mesh(pole, M('#B98556'), px, 1.3, pz, g);
-    mesh(new THREE.BoxGeometry(3.2, 0.1, 0.12), M('#B98556'), 0, 2.2, 1.3, g);
-    mesh(new THREE.BoxGeometry(3.2, 0.1, 0.12), M('#B98556'), 0, 2.2, -1.3, g);
-    for (let i = 0; i < 3; i++)
-      mesh(
-        new THREE.BoxGeometry(0.9, 0.18, 0.3),
-        M('#C99A68'),
-        1.9,
-        0.09 + i * 0.19,
-        0.6,
+    const part = (
+      geometry: THREE.BufferGeometry,
+      color: string,
+      px: number,
+      py: number,
+      pz: number,
+    ) => {
+      const body = mesh(
+        geometry,
+        bend(new THREE.MeshToonMaterial({ color })),
+        px,
+        py,
+        pz,
         g,
       );
+      const outline = new THREE.Mesh(
+        geometry,
+        B('#2E2A26', { side: THREE.BackSide }),
+      );
+      outline.scale.setScalar(1.045);
+      body.add(outline);
+      return body;
+    };
+    part(new THREE.BoxGeometry(2.2, 1.5, 1.8), '#E9C9A0', 0, 0.75, 0);
+    for (const side of [-1, 1]) {
+      const roof = part(
+        new THREE.BoxGeometry(1.38, 0.16, 2.05),
+        '#C87958',
+        side * 0.58,
+        1.78,
+        0,
+      );
+      roof.rotation.z = side * -0.48;
+    }
+    part(new THREE.BoxGeometry(0.56, 0.95, 0.08), '#9A6B45', -0.55, 0.48, 0.94);
+    part(new THREE.BoxGeometry(0.48, 0.45, 0.08), '#9CC8F0', 0.55, 0.94, 0.94);
+    part(new THREE.BoxGeometry(0.78, 0.12, 0.38), '#B98556', 0.56, 0.48, 1.24);
+    for (const px of [0.27, 0.85])
+      part(new THREE.BoxGeometry(0.09, 0.48, 0.09), '#9A6B45', px, 0.24, 1.24);
+    for (let i = 0; i < 3; i++) {
+      const log = part(
+        new THREE.CylinderGeometry(0.14, 0.14, 0.65, 8),
+        '#9A6B45',
+        -1.25,
+        0.16 + i * 0.23,
+        0.75,
+      );
+      log.rotation.z = Math.PI / 2;
+    }
     obstacles.push({ x, z, r: 1.9 });
-    places.push({ pos: new THREE.Vector3(x, 3.0, z), text: '건설 중인 공방' });
+    return g;
   }
   const leafGeo = new THREE.IcosahedronGeometry(1, 0);
   function tree(x: number, z: number, s = 1) {
@@ -292,10 +325,113 @@ export function createIsland(scene: THREE.Scene) {
   house(-6.2, -3.4, '#E4775B', '모모네 집');
   house(5.8, -4.2, '#F2B544', '단추네 집');
   house(-3.2, -8.6, '#9CC8F0', '느루네 집');
-  library(2.2, -8.4);
-  lighthouse(9.6, 3.2);
+  const libraryModel = library(2.2, -8.4);
+  const lighthouseModel = lighthouse(9.6, 3.2);
   tent(-8.6, 3.6);
-  workshop(-3.6, 5.6);
+  const workshopModel = workshop(-3.6, 5.6);
+  const plazaModel = new THREE.Group();
+  plazaModel.position.set(6, 0, 5);
+  scene.add(plazaModel);
+  mesh(
+    new THREE.CylinderGeometry(1.6, 1.6, 0.18, 8),
+    M('#B9B3A8'),
+    0,
+    0.09,
+    0,
+    plazaModel,
+  );
+  mesh(
+    new THREE.CylinderGeometry(0.65, 0.8, 0.45, 12),
+    M('#E6D7BC'),
+    0,
+    0.4,
+    0,
+    plazaModel,
+  );
+  mesh(
+    new THREE.CylinderGeometry(0.48, 0.48, 0.08, 12),
+    M('#8FD3E0'),
+    0,
+    0.65,
+    0,
+    plazaModel,
+  );
+  obstacles.push({ x: 6, z: 5, r: 1.6 });
+  const sites: Record<
+    Landmark,
+    { model: THREE.Group; sign: THREE.Group; scaffold: THREE.Group }
+  > = {} as Record<
+    Landmark,
+    { model: THREE.Group; sign: THREE.Group; scaffold: THREE.Group }
+  >;
+  for (const [id, model] of Object.entries({
+    workshop: workshopModel,
+    library: libraryModel,
+    lighthouse: lighthouseModel,
+    plaza: plazaModel,
+  }) as [Landmark, THREE.Group][]) {
+    const sign = new THREE.Group(),
+      scaffold = new THREE.Group();
+    sign.position.copy(model.position);
+    scaffold.position.copy(model.position);
+    scene.add(sign, scaffold);
+    mesh(new THREE.BoxGeometry(0.12, 1, 0.12), M('#9A6B45'), 0, 0.5, 0, sign);
+    mesh(
+      new THREE.BoxGeometry(1.1, 0.55, 0.12),
+      M('#E9C9A0'),
+      0,
+      1.15,
+      0,
+      sign,
+    );
+    for (const x of [-1, 1])
+      for (const z of [-0.8, 0.8])
+        mesh(
+          new THREE.BoxGeometry(0.12, 2.2, 0.12),
+          M('#9A6B45'),
+          x,
+          1.1,
+          z,
+          scaffold,
+        );
+    for (const z of [-0.8, 0.8])
+      mesh(
+        new THREE.BoxGeometry(2.2, 0.12, 0.12),
+        M('#B98556'),
+        0,
+        1.8,
+        z,
+        scaffold,
+      );
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 128;
+    const context = canvas.getContext('2d');
+    if (context) {
+      context.fillStyle = '#E9C9A0';
+      context.fillRect(0, 0, 256, 128);
+      context.fillStyle = '#2E2A26';
+      context.textAlign = 'center';
+      context.font = 'bold 34px sans-serif';
+      context.fillText('공사 예정지', 128, 76);
+      const texture = new THREE.CanvasTexture(canvas);
+      const label = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: texture }),
+      );
+      label.scale.set(1.05, 0.52, 1);
+      label.position.set(0, 1.15, 0.12);
+      sign.add(label);
+    }
+    sites[id] = { model, sign, scaffold };
+  }
+  function setLandmarks(states: Record<Landmark, LandmarkState>) {
+    for (const id of Object.keys(sites) as Landmark[]) {
+      const site = sites[id];
+      site.sign.visible = states[id].kind === 'absent';
+      site.scaffold.visible = states[id].kind === 'building';
+      site.model.visible = states[id].kind === 'complete';
+    }
+  }
   (
     [
       [-10.5, -2.5, 1.1],
@@ -341,8 +477,8 @@ export function createIsland(scene: THREE.Scene) {
     const inst = new THREE.InstancedMesh(flowerGeo, M('#FFFFFF'), count);
     const m4 = new THREE.Matrix4();
     for (let i = 0; i < count; i++) {
-      const x = 2.6 + (i % 11) * 0.42 + (Math.random() - 0.5) * 0.25;
-      const z = 4.2 + Math.floor(i / 11) * 0.42 + (Math.random() - 0.5) * 0.25;
+      const x = 2.0 + (i % 11) * 0.22 + (Math.random() - 0.5) * 0.1;
+      const z = 4.2 + Math.floor(i / 11) * 0.3 + (Math.random() - 0.5) * 0.1;
       m4.makeTranslation(x, 0.18, z);
       inst.setMatrixAt(i, m4);
       inst.setColorAt(i, cols[i % 3]!);
@@ -350,11 +486,12 @@ export function createIsland(scene: THREE.Scene) {
     inst.castShadow = true;
     inst.receiveShadow = true;
     scene.add(inst);
-    places.push({ pos: new THREE.Vector3(4.7, 1.0, 5.3), text: '꽃밭' });
+    places.push({ pos: new THREE.Vector3(3.1, 1.0, 5.0), text: '꽃밭' });
   }
 
   return {
     obstacles,
+    setLandmarks,
     places,
     windows,
     waterMat,

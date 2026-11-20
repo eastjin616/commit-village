@@ -7,7 +7,22 @@ import { createLabels, residentLabel } from './ui/labels';
 import { createHud } from './ui/hud';
 import { loadEvents } from './game/events-loader';
 import { knownRumors } from './game/rumors';
-import { resources } from './game/resources';
+import {
+  available,
+  receiveEvents,
+  startLandmark,
+  placeDecoration,
+  moveDecoration,
+  removeDecoration,
+  validPlacement,
+  landmarkDefinitions,
+  type Construction,
+  type DecorationKind,
+  type Rotation,
+} from './game/construction/construction';
+import { loadConstruction, saveConstruction } from './game/construction/save';
+import { decorationModel, tintGhost } from './world/decorations';
+import { createConstructionPanel } from './ui/construction';
 import { browserStorage, loadSave, saveProgress } from './game/save';
 import { createDialog } from './ui/dialog';
 import { createRecap } from './ui/recap';
@@ -29,8 +44,6 @@ async function start(): Promise<void> {
     (() => {
       throw new Error('섬 데이터가 없습니다.');
     })();
-  const storage = browserStorage();
-  const progress = loadSave(storage);
   const now = new Date().toISOString();
   const debugHash =
     window.village ||
@@ -38,12 +51,71 @@ async function start(): Promise<void> {
     ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
       ? location.hash
       : '';
-  let totals = resources(island.events);
+  const demo =
+    debugHash === '#build-demo' || debugHash === '#build-place=bench';
+  const storage = demo ? undefined : browserStorage();
+  const progress = loadSave(storage);
+  let construction: Construction = loadConstruction(storage, island.name, []);
+  function receive(state: Construction, events: typeof island.events) {
+    const completed = receiveEvents(state, events);
+    for (const id of completed)
+      state.buildRumors.push({
+        id: `build:${id}`,
+        kind: 'build',
+        build: landmarkDefinitions[id].name,
+        at: new Date().toISOString(),
+        type: 'other',
+        tags: [],
+        message: `${landmarkDefinitions[id].name} 완성`,
+        keyword: '',
+        added: 0,
+        deleted: 0,
+        files: 0,
+      });
+  }
+  receive(construction, island.events);
+  if (demo) {
+    if (debugHash === '#build-place=bench')
+      receiveEvents(
+        construction,
+        Array.from({ length: 3 }, (_, i) => ({
+          id: `placement-demo-${i}`,
+          at: now,
+          type: 'feat',
+          tags: [],
+          message: '',
+          keyword: '',
+          added: 0,
+          deleted: 0,
+          files: 0,
+        })),
+      );
+    construction.landmarks.workshop = { kind: 'complete' };
+    construction.landmarks.library = { kind: 'building', remaining: 1 };
+    construction.landmarks.lighthouse = { kind: 'complete' };
+    construction.landmarks.plaza = { kind: 'complete' };
+    construction.decorations = [
+      { kind: 'flower', x: 2, z: 2, rotation: 0 },
+      { kind: 'bench', x: 3, z: 2, rotation: 1 },
+      { kind: 'lamp', x: 4, z: 2, rotation: 0 },
+    ];
+  }
+  const persistConstruction = () => {
+    if (!demo) saveConstruction(storage, island.name, construction);
+  };
+  persistConstruction();
   const recap = createRecap(
     island,
     progress.lastVisitAt,
     now,
-    ['#play', '#talk=momo', '#night'].includes(debugHash),
+    [
+      '#play',
+      '#talk=momo',
+      '#night',
+      '#build',
+      '#build-demo',
+      '#build-place=bench',
+    ].includes(debugHash),
   );
   progress.lastVisitAt = now;
   saveProgress(progress, storage);
@@ -137,15 +209,15 @@ async function start(): Promise<void> {
   }));
   let time: TimeOfDay = debugHash === '#night' ? 'night' : 'day';
   const hud = createHud(() => changeTime(), island.name, loaded.sample);
-  const updateResources = () =>
-    hud.setResources(
-      totals.wood,
-      totals.stone + progress.bonusStone,
-      totals.books,
-    );
+  const bonus = () =>
+    progress.caughtBugs.filter((id) => id.startsWith(`${island.name}:`)).length;
+  const updateResources = () => {
+    const totals = available(construction, bonus());
+    hud.setResources(totals.wood, totals.stone, totals.books);
+  };
   updateResources();
   let rumors = knownRumors(
-    island.events,
+    [...island.events, ...construction.buildRumors],
     villagers.map((v) => v.name),
     new Date().toISOString(),
   );
@@ -206,14 +278,115 @@ async function start(): Promise<void> {
   toast.id = 'toast';
   toast.hidden = true;
   document.body.append(toast);
+  let placement: {
+    kind: DecorationKind;
+    rotation: Rotation;
+    moving: number | null;
+  } | null = null;
+  let ghost: THREE.Group | null = null;
+  let point = { x: 0, z: 0 };
+  const models = new THREE.Group();
+  scene.add(models);
+  const guide = document.createElement('div');
+  guide.className = 'panel build-guide';
+  guide.textContent = '위치 선택 · 클릭 / 탭 놓기 · R 회전 · Esc 취소';
+  guide.hidden = true;
+  document.body.append(guide);
+  const menu = document.createElement('div');
+  menu.className = 'panel decoration-menu';
+  menu.hidden = true;
+  document.body.append(menu);
+  function refreshConstruction() {
+    world.setLandmarks(construction.landmarks);
+    models.traverse((object) => {
+      if (object instanceof THREE.Mesh) {
+        object.geometry.dispose();
+        const materials = Array.isArray(object.material)
+          ? object.material
+          : [object.material];
+        materials.forEach((material) => material.dispose());
+      }
+    });
+    models.clear();
+    construction.decorations.forEach((item, index) => {
+      const model = decorationModel(item.kind);
+      model.position.set(item.x, 0, item.z);
+      model.rotation.y = (item.rotation * Math.PI) / 2;
+      model.userData.decorationIndex = index;
+      models.add(model);
+    });
+    updateResources();
+    world.lighthouseBeam.visible =
+      time === 'night' && construction.landmarks.lighthouse.kind === 'complete';
+  }
+  function cancelPlacement() {
+    placement = null;
+    if (ghost) scene.remove(ghost);
+    ghost = null;
+    guide.hidden = true;
+  }
+  function beginPlacement(kind: DecorationKind, moving: number | null = null) {
+    cancelPlacement();
+    menu.hidden = true;
+    target = null;
+    placement = {
+      kind,
+      moving,
+      rotation:
+        moving === null ? 0 : (construction.decorations[moving]?.rotation ?? 0),
+    };
+    ghost = decorationModel(kind, true);
+    scene.add(ghost);
+    guide.hidden = false;
+    updateGhost();
+  }
+  function updateGhost() {
+    if (!placement || !ghost) return;
+    ghost.position.set(point.x, 0.05, point.z);
+    ghost.rotation.y = (placement.rotation * Math.PI) / 2;
+    tintGhost(
+      ghost,
+      validPlacement(
+        construction,
+        point,
+        world.obstacles,
+        placement.moving ?? -1,
+      ),
+    );
+  }
+  const panel = createConstructionPanel(
+    () => construction,
+    bonus,
+    (id) => {
+      if (startLandmark(construction, id, bonus())) {
+        persistConstruction();
+        refreshConstruction();
+      }
+    },
+    (id) => beginPlacement(id),
+  );
+  const buildButton = document.createElement('button');
+  buildButton.className = 'btn build-button';
+  buildButton.textContent = '건설 · B';
+  buildButton.onclick = () => {
+    cancelPlacement();
+    menu.hidden = true;
+    panel.open();
+  };
+  document.body.append(buildButton);
+  refreshConstruction();
+  if (debugHash === '#build' || debugHash === '#build-demo') panel.open();
   function applyIsland(next: typeof island) {
     island = next;
     hud.setIsland(island.name);
     dialog.setIsland(island.name);
-    totals = resources(island.events);
+    construction = loadConstruction(storage, island.name, []);
+    receive(construction, island.events);
+    persistConstruction();
+    refreshConstruction();
     updateResources();
     rumors = knownRumors(
-      island.events,
+      [...island.events, ...construction.buildRumors],
       villagers.map((v) => v.name),
       new Date().toISOString(),
     );
@@ -234,7 +407,7 @@ async function start(): Promise<void> {
     select.onchange = () => {
       const next = allIslands.find((item) => item.name === select.value);
       if (next) {
-        localStorage.setItem('cv-selected-island', next.name);
+        if (!demo) localStorage.setItem('cv-selected-island', next.name);
         applyIsland(next);
       }
     };
@@ -298,7 +471,8 @@ async function start(): Promise<void> {
     sun.color.set(t.sun);
     sun.intensity = t.sunI;
     world.windows.forEach((w) => w.color.set(t.night ? '#FFD36B' : '#6B86B8'));
-    world.lighthouseBeam.visible = t.night;
+    world.lighthouseBeam.visible =
+      t.night && construction.landmarks.lighthouse.kind === 'complete';
     world.lighthouseLamp.color.set(t.night ? '#FFF1A8' : '#FFE38A');
     hud.setTime(time);
   }
@@ -309,6 +483,10 @@ async function start(): Promise<void> {
   applyTime();
   const keys = new Set<string>();
   let target: THREE.Vector3 | null = null;
+  if (debugHash === '#build-place=bench') {
+    point = { x: 1, z: 3 };
+    beginPlacement('bench');
+  }
   window.addEventListener('keydown', (event) => {
     const key = event.key.toLowerCase();
     if (
@@ -326,6 +504,25 @@ async function start(): Promise<void> {
       keys.add(key);
       target = null;
       event.preventDefault();
+    }
+    if (key === 'b' && !event.repeat) {
+      if (panel.isOpen()) panel.close();
+      else {
+        cancelPlacement();
+        panel.open();
+      }
+      return;
+    }
+    if (key === 'escape') {
+      cancelPlacement();
+      panel.close();
+      menu.hidden = true;
+      return;
+    }
+    if (key === 'r' && placement && !event.repeat) {
+      placement.rotation = ((placement.rotation + 1) % 4) as Rotation;
+      updateGhost();
+      return;
     }
     if ((key === 'e' || key === 'tab') && !event.repeat) {
       event.preventDefault();
@@ -346,6 +543,21 @@ async function start(): Promise<void> {
     ndc = new THREE.Vector2(),
     plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   let down: { x: number; y: number } | null = null;
+  function pointerPoint(event: PointerEvent) {
+    ndc.set(
+      (event.clientX / window.innerWidth) * 2 - 1,
+      -(event.clientY / window.innerHeight) * 2 + 1,
+    );
+    ray.setFromCamera(ndc, camera);
+    const hit = new THREE.Vector3();
+    if (ray.ray.intersectPlane(plane, hit)) {
+      point = { x: Math.round(hit.x), z: Math.round(hit.z) };
+      updateGhost();
+    }
+  }
+  renderer.domElement.addEventListener('pointermove', (event) => {
+    if (placement) pointerPoint(event);
+  });
   renderer.domElement.addEventListener('pointerdown', (event) => {
     down = { x: event.clientX, y: event.clientY };
   });
@@ -358,6 +570,66 @@ async function start(): Promise<void> {
       return;
     }
     down = null;
+    pointerPoint(event);
+    if (placement) {
+      const success =
+        placement.moving === null
+          ? placeDecoration(
+              construction,
+              placement.kind,
+              point,
+              placement.rotation,
+              world.obstacles,
+              bonus(),
+            )
+          : moveDecoration(
+              construction,
+              placement.moving,
+              point,
+              placement.rotation,
+              world.obstacles,
+            );
+      if (success) {
+        persistConstruction();
+        refreshConstruction();
+        cancelPlacement();
+      }
+      return;
+    }
+    if (panel.isOpen()) return;
+    const selected = ray.intersectObjects(models.children, true)[0]?.object;
+    if (selected) {
+      let node: THREE.Object3D | null = selected;
+      while (node && node.parent !== models) node = node.parent;
+      const index: unknown = node?.userData.decorationIndex;
+      if (typeof index === 'number') {
+        const item = construction.decorations[index];
+        if (item) {
+          menu.replaceChildren();
+          for (const [label, action] of [
+            ['옮기기', () => beginPlacement(item.kind, index)],
+            [
+              '회수',
+              () => {
+                removeDecoration(construction, index);
+                persistConstruction();
+                refreshConstruction();
+                menu.hidden = true;
+              },
+            ],
+          ] as const) {
+            const button = document.createElement('button');
+            button.className = 'btn';
+            button.textContent = label;
+            button.onclick = action;
+            menu.append(button);
+          }
+          menu.hidden = false;
+          return;
+        }
+      }
+    }
+    menu.hidden = true;
     ndc.set(
       (event.clientX / window.innerWidth) * 2 - 1,
       -(event.clientY / window.innerHeight) * 2 + 1,
@@ -381,7 +653,10 @@ async function start(): Promise<void> {
   look.copy(player.group.position);
   function tick(): void {
     const dt = Math.min(clock.getDelta(), 0.05);
-    const input = recap.isOpen() ? { x: 0, z: 0 } : keyDirection(keys);
+    const input =
+      recap.isOpen() || panel.isOpen() || placement
+        ? { x: 0, z: 0 }
+        : keyDirection(keys);
     if (
       talking &&
       talking.group.position.distanceTo(player.group.position) > 2.8

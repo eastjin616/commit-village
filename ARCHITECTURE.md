@@ -20,6 +20,8 @@
 | `src/main.ts` | 장면과 게임 시스템 연결, 입력·렌더 루프, IPC 갱신 처리 |
 | `src/world/` | `island.ts` 섬, `bend.ts` 셰이더, `timeOfDay.ts` 테마 |
 | `src/game/` | 이벤트 로딩, 이동·캐릭터, 소문·대사·자원·요약, 진행 저장 |
+| `src/game/construction/` | 섬별 장부, 해금·건설 진행, 배치·회수와 저장 복원 |
+| `src/world/decorations.ts`, `src/ui/construction.ts` | 장식 모델과 건설 패널 |
 | `src/ui/` | HUD·이름표·대화·요약·온보딩과 `style.css` |
 | `src/shared/` | `events.ts` 데이터 계약, `desktop.ts` preload API 타입 |
 | `core/` | `git.ts` Git 실행·동기화, `events.ts` 파싱·분류, `config.ts` 설정 |
@@ -56,6 +58,7 @@
 
 - `CV_HOME` 또는 기본 `~/.commit-village`의 `config.json`: `{ entries: [{ name, path }], notifications: boolean }`. 파일이 없으면 빈 목록과 알림 `true`; 이전 배열 형식도 읽는다. 생성 시 모드 `0o600`을 지정한다. CLI와 데스크톱이 공유한다.
 - `localStorage`의 `commit-village-progress`: `{ readRumors: string[], caughtBugs: string[], bonusStone: number, lastVisitAt: string | null }`. 소문 키는 `섬이름:주민이름:이벤트ID`, 벌레 키는 `섬이름:이벤트ID`다. 유효하지 않은 데이터는 기본값으로 대체한다.
+- `commit-village-construction:<섬 이름>`: 받은 이벤트 목록(ID로 중복 제거), 지출, 랜드마크 상태, 장식 위치·방향과 완성 소문. 기존 데이터에 장부가 없으면 현재 동기화 이벤트로 초기화한다. 벌레 보너스는 기존 `caughtBugs`의 섬별 키 개수로 계산한다.
 - `cv-selected-island`: 선택한 섬 이름 문자열. 여러 섬일 때 선택을 저장한다.
 
 ## 보안과 패키징
@@ -78,6 +81,9 @@ Electron 창은 `contextIsolation: true`, `nodeIntegration: false`, `sandbox: tr
 | `#play` | 요약을 건너뜀 |
 | `#talk=momo` | 요약을 건너뛰고 모모 대화 열기 |
 | `#night` | 요약을 건너뛰고 밤 테마로 시작 |
+| `#build` | 요약을 건너뛰고 건설 패널 열기 |
+| `#build-demo` | 저장하지 않는 장식·공사·완성 데모와 건설 패널 |
+| `#build-place=bench` | 저장하지 않는 데모에서 벤치 배치 모드와 가능한 고스트 표시 |
 
 해시는 데스크톱, Vite 개발 모드 또는 호스트가 `localhost`, `127.0.0.1`, `[::1]`일 때만 읽는다. 위 세 문자열을 정확히 비교한다. 임의의 `#talk=` 값이나 해시 조합은 처리하지 않는다.
 
