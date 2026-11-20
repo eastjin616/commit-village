@@ -1,0 +1,73 @@
+import type { VillageEvent } from '../shared/events';
+import {
+  dialogue,
+  idleDialogue,
+  safeText,
+  type Personality,
+} from '../game/dialogue';
+export function createDialog(island: string, onRead: (id: string) => void) {
+  const box = document.createElement('div');
+  box.id = 'dialog';
+  box.className = 'panel';
+  box.hidden = true;
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-live', 'polite');
+  document.body.append(box);
+  let items: VillageEvent[] = [];
+  let index = 0;
+  let name = '';
+  let personality: Personality = 'chatty';
+  let idle = 0;
+  function show() {
+    box.replaceChildren();
+    const title = document.createElement('strong');
+    title.textContent = name;
+    const text = document.createElement('p');
+    const event = items[index];
+    text.textContent = event
+      ? dialogue(personality, event)
+      : idle
+        ? idleDialogue(personality, idle)
+        : '아직 못 들었어. 새로운 소식이 오면 알려줄게.';
+    box.append(title, text);
+    if (event) {
+      onRead(event.id);
+      const source = document.createElement('div');
+      source.className = 'source';
+      source.textContent = `${safeText(event.message)} · ${new Date(event.at).toLocaleString('ko-KR')} · ${safeText(island)}`;
+      box.append(source);
+    }
+    const next = document.createElement('small');
+    next.textContent = 'E · 스페이스 · 탭으로 다음';
+    box.append(next);
+  }
+  function close() {
+    box.hidden = true;
+  }
+  function advance() {
+    if (index + 1 < items.length) {
+      index++;
+      show();
+    } else close();
+  }
+  box.addEventListener('click', advance);
+  return {
+    open(
+      who: string,
+      voice: Personality,
+      rumors: VillageEvent[],
+      idleDays: number,
+    ) {
+      name = who;
+      personality = voice;
+      items = rumors;
+      idle = idleDays;
+      index = 0;
+      box.hidden = false;
+      show();
+    },
+    close,
+    advance,
+    isOpen: () => !box.hidden,
+  };
+}
