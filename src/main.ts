@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createSound } from './audio';
 import { createIsland } from './world/island';
+import { preloadModels } from './world/models';
 import { createFestivalVisual } from './world/festival';
 import { receiveFestivalConstruction } from './game/festival/batch';
 import {
@@ -239,6 +240,7 @@ async function start(): Promise<void> {
   scene.add(sun);
   scene.add(sun.target);
   const world = createIsland(scene);
+  void preloadModels();
   const festivalVisual = createFestivalVisual(
     scene,
     () => reduceMotion.matches,

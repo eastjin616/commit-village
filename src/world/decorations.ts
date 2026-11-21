@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { bend } from './bend';
+import { useModel } from './models';
 import type { DecorationKind } from '../game/construction/construction';
 
 export function decorationModel(
@@ -76,6 +77,7 @@ export function decorationModel(
       book.rotation.y = i * 0.18;
     }
   }
+  if (kind === 'fence' && !ghost) useModel('fence', group);
   return group;
 }
 export function tintGhost(group: THREE.Group, valid: boolean): void {

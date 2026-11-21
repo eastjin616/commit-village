@@ -100,3 +100,7 @@ Electron 창은 `contextIsolation: true`, `nodeIntegration: false`, `sandbox: tr
 Vitest 테스트는 소스 가까이에 있다. `cli/events.test.ts`와 `cli/integration.test.ts`는 이벤트 변환과 실제 Git/CLI 흐름, `electron/core.test.ts`와 `electron/desktop.test.ts`는 탐색·경로 검증·디바운스 및 데스크톱 동작을 다룬다. `src/game/*.test.ts`는 이동, 이벤트 로더, 소문·대사·자원·저장·요약·시간 로직, `src/ui/*.test.ts`는 온보딩·표시 포맷, `src/world/timeOfDay.test.ts`는 시간대 전환을 다룬다.
 
 `npm run check`는 lint, typecheck, Vitest, 웹·CLI 빌드, 데스크톱 빌드를 순서대로 실행한다. DMG 생성과 ASAR 검사는 별도 `npm run dist`에 속한다.
+
+## 환경 모델
+
+`public/models/kaykit/`의 glTF와 버퍼·텍스처는 Vite가 웹과 Electron 렌더러 출력에 복사한다. `src/world/models.ts`가 시작 시 병렬로 로드하고 툰 재질·굴곡·외곽선을 적용해 지오메트리와 재질을 공유하는 복제본으로 교체한다. 각 로드가 실패하면 기존 도형을 유지한다. `?models=off`는 모델 로드를 끈다. ASAR 검사 스크립트는 모든 모델 의존 파일의 패키지 포함 여부를 확인한다.

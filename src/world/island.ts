@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { bend } from './bend';
+import { useModel } from './models';
 import type {
   Landmark,
   LandmarkState,
@@ -133,6 +134,14 @@ export function createIsland(scene: THREE.Scene) {
       1.16,
       g,
     ).castShadow = false;
+    useModel(
+      label === '모모네 집'
+        ? 'homeRed'
+        : label === '단추네 집'
+          ? 'homeBlue'
+          : 'homeGreen',
+      g,
+    );
     obstacles.push({ x, z, r: 1.9 });
     if (label) places.push({ pos: new THREE.Vector3(x, 3.6, z), text: label });
     return g;
@@ -163,6 +172,7 @@ export function createIsland(scene: THREE.Scene) {
         g,
       );
     mesh(new THREE.BoxGeometry(0.9, 1.3, 0.1), M('#B98556'), 0, 0.65, 1.41, g);
+    useModel('library', g);
     obstacles.push({ x, z, r: 2.4 });
     return g;
   }
@@ -208,6 +218,16 @@ export function createIsland(scene: THREE.Scene) {
     lighthouseBeam.position.set(0, 4.3, 0);
     lighthouseBeam.visible = false;
     g.add(lighthouseBeam);
+    const body = new THREE.Group();
+    for (const child of [...g.children]) {
+      if (
+        child !== lighthouseBeam &&
+        !(child instanceof THREE.Mesh && child.material === lighthouseLamp)
+      )
+        body.add(child);
+    }
+    g.add(body);
+    useModel('lighthouse', body);
     obstacles.push({ x, z, r: 1.1 });
     return g;
   }
@@ -276,6 +296,7 @@ export function createIsland(scene: THREE.Scene) {
       );
       log.rotation.z = Math.PI / 2;
     }
+    useModel('workshop', g);
     obstacles.push({ x, z, r: 1.9 });
     return g;
   }
@@ -297,6 +318,7 @@ export function createIsland(scene: THREE.Scene) {
     a.scale.set(1.0, 0.9, 1.0);
     const b = mesh(leafGeo, M('#6DB553'), 0.35, 2.3, 0.1, g);
     b.scale.setScalar(0.65);
+    useModel(Math.abs(Math.round(x * 10)) % 2 ? 'treeA' : 'treeB', g);
     g.rotation.y = Math.random() * Math.PI;
     obstacles.push({ x, z, r: 0.7 * s });
   }
@@ -308,7 +330,18 @@ export function createIsland(scene: THREE.Scene) {
       0.25 * s,
       z,
     );
+    const group = new THREE.Group();
+    group.position.set(x, 0, z);
+    scene.add(group);
+    r.position.set(0, 0.25 * s, 0);
+    group.add(r);
     r.rotation.set(Math.random(), Math.random(), Math.random());
+    const visual = new THREE.Group();
+    group.add(visual);
+    visual.add(r);
+    visual.scale.setScalar(s);
+    r.position.y = 0.25;
+    useModel(Math.abs(Math.round(x * 10)) % 2 ? 'rockA' : 'rockB', visual);
     obstacles.push({ x, z, r: 0.55 * s });
   }
   function bush(x: number, z: number) {
@@ -356,6 +389,7 @@ export function createIsland(scene: THREE.Scene) {
     0,
     plazaModel,
   );
+  useModel('plaza', plazaModel);
   obstacles.push({ x: 6, z: 5, r: 1.6 });
   const sites: Record<
     Landmark,
@@ -403,6 +437,7 @@ export function createIsland(scene: THREE.Scene) {
         z,
         scaffold,
       );
+    useModel('scaffold', scaffold);
     const canvas = document.createElement('canvas');
     canvas.width = 256;
     canvas.height = 128;

@@ -148,7 +148,7 @@
 
 - **형태**: Electron 데스크톱 앱 (2026-11-21 결정). 브라우저는 로컬 git을 못 읽고, 매번 URL을 여는 것도 불편해서.
 - **화면**: TypeScript + Vite + Three.js 3D (툰 셰이딩, 잉크 외곽선, 굴러가는 세계 셰이더)
-- **에셋**: 지금은 도형 조합. 이후 CC0 로우폴리 에셋(Quaternius, KayKit, Kenney) 검토
+- **에셋**: 환경은 KayKit Medieval Hexagon Pack 1.0(CC0)과 기존 툰·굴곡 셰이더, 캐릭터는 오리지널 도형 조합
 - **git 읽기**: Electron 메인 프로세스가 `git log`를 직접 실행. `cv` CLI와 같은 코어 코드를 공유하고, CLI는 개발·디버깅용으로 유지
 - **저장**: 설정은 `~/.commit-village/config.json`(CLI와 공유), 게임 상태는 localStorage → 커지면 IndexedDB
 - **배포**: 앱은 GitHub Releases, 웹 데모(예시 데이터)는 GitHub Pages
@@ -174,7 +174,8 @@
 | 다리 (7.7) | 완료 | #12 #13 |
 | 머지 축제 (7.8) | 완료 | #14 |
 | 사운드 | 완료 | #15 |
-| 로우폴리 에셋, README 마을 이미지 | 예정 | |
+| 로우폴리 에셋 | 완료 | KayKit 환경 모델, 도형 대체 지원 |
+| README 마을 이미지 | 예정 | |
 
 ## 10. 열린 질문
 
