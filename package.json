@@ -19,7 +19,7 @@
     "desktop": "electron-vite dev",
     "desktop:build": "electron-vite build",
     "postinstall": "install-electron",
-    "dist": "npm run desktop:build && electron-builder --mac dmg --arm64 && node scripts/check-desktop-package.mjs"
+    "dist": "npm run desktop:build && electron-builder --mac dmg --arm64 && node scripts/check-desktop-package.mjs && rm -rf dist/mac-arm64"
   },
   "dependencies": {
     "three": "~0.160.1"
