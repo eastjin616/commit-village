@@ -4,6 +4,12 @@
 
 커밋하면 주민들이 집을 짓고, 커밋 메시지를 읽고 수다를 떤다. 레포 하나가 섬 하나다.
 
+![머지 커밋으로 광장에서 축제가 열린 커밋 마을](docs/images/village-festival.jpg)
+
+| 같은 날 커밋한 섬끼리 이어지는 다리     | 밤의 마을                            |
+| --------------------------------------- | ------------------------------------ |
+| ![다리](docs/images/village-bridge.jpg) | ![밤](docs/images/village-night.jpg) |
+
 - 기획서: [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md)
 - 디자인 구현 안내: [DESIGN.md](DESIGN.md)
 - 아키텍처: [ARCHITECTURE.md](ARCHITECTURE.md)
