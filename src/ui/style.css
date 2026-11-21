@@ -369,6 +369,13 @@ button,
   transform: translateX(-50%);
   padding: 10px 14px;
 }
+.build-guide {
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
 .decoration-menu {
   display: flex;
   gap: 8px;

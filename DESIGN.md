@@ -55,6 +55,7 @@
 | 보조 동작 | `.onboarding-controls button` | 배경·테두리 없음, `#5A694E`, 비활성 시 opacity 0.5 |
 | 이름표 | `.label`, `.label.place` | 절대 위치, 2px 잉크 테두리, 반경 7px, padding 0 7px; 장소는 12px 보통 굵기 |
 | 토스트·상호작용 | `#toast`, `#prompt` | 화면 중앙 정렬, 종이 배경, 2px 테두리, 반경 10px, padding 8px 12px; 토스트는 2.5초 표시 |
+| 배치 안내 바 | `.build-guide` | 하단 중앙, 좌우 최소 16px 여백과 줄바꿈; 배치 중 조작 안내와 대화·상호작용 안내 숨김 |
 | 대화창 | `#dialog.panel` | 아래 24px, 중앙, 너비 `min(640px, calc(100% - 72px))`, padding 16px 20px; 출처는 한 줄 말줄임 |
 | 요약 | `#recap`, `.panel.recap-card` | `#2e2a2680` 오버레이, 카드 최대 너비 560px, padding 26px; 항목 반경 12px |
 | 온보딩 | `#onboarding`, `.panel.onboarding-card`, `.onboarding-repo` | 바다색 전체 배경, 카드 최대 너비 560px·padding 32px, 저장소 항목 2px 테두리·반경 12px |

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createIsland } from './world/island';
+import { placementVisibility } from './ui/placement';
 import { nextTime, themes, type TimeOfDay } from './world/timeOfDay';
 import { createCharacters } from './game/characters';
 import { keyDirection, resolve } from './game/movement';
@@ -319,15 +320,22 @@ async function start(): Promise<void> {
     world.lighthouseBeam.visible =
       time === 'night' && construction.landmarks.lighthouse.kind === 'complete';
   }
+  function updatePlacementVisibility() {
+    const visibility = placementVisibility(placement !== null);
+    hud.setHintHidden(visibility.hintHidden);
+    guide.hidden = visibility.guideHidden;
+  }
   function cancelPlacement() {
     placement = null;
     if (ghost) scene.remove(ghost);
     ghost = null;
-    guide.hidden = true;
+    updatePlacementVisibility();
   }
   function beginPlacement(kind: DecorationKind, moving: number | null = null) {
     cancelPlacement();
     menu.hidden = true;
+    dialog.close();
+    talking = null;
     target = null;
     placement = {
       kind,
@@ -337,7 +345,7 @@ async function start(): Promise<void> {
     };
     ghost = decorationModel(kind, true);
     scene.add(ghost);
-    guide.hidden = false;
+    updatePlacementVisibility();
     updateGhost();
   }
   function updateGhost() {
@@ -424,7 +432,7 @@ async function start(): Promise<void> {
     }, 2500);
   });
   function interact() {
-    if (recap.isOpen()) return;
+    if (recap.isOpen() || placement) return;
     if (dialog.isOpen()) {
       dialog.advance();
       return;
@@ -763,7 +771,8 @@ async function start(): Promise<void> {
         bug.mesh.visible &&
         bug.mesh.position.distanceTo(player.group.position) < 2,
     );
-    prompt.hidden = recap.isOpen() || dialog.isOpen() || (!nearby && !nearBug);
+    prompt.hidden =
+      !!placement || recap.isOpen() || dialog.isOpen() || (!nearby && !nearBug);
     prompt.textContent = nearby
       ? `${nearby.name}와 이야기하기 · E / 탭`
       : '벌레 잡기 · E / 탭';
