@@ -14,32 +14,45 @@
 
 ## 상태
 
-개발 시작 단계. 개인용으로 먼저 만들고, 재미있으면 공개한다.
+MVP 동작 중 (macOS 데스크톱 앱). 개인용으로 먼저 쓰고, 재미있으면 공개한다.
+
+### 지금 되는 것
+
+- 레포마다 섬 하나. 앱이 git 기록을 직접 읽고, 새 커밋을 실시간으로 반영
+- 주민 3명(모모·단추·느루)이 커밋을 소문으로 퍼뜨리고 성격별로 말함. 벌레 잡기, 지난 방문 이후 요약
+- 건설: 커밋으로 모은 목재·돌·책으로 랜드마크 4종(공방·도서관·등대·광장)과 장식 6종
+- 다리: 두 레포에 같은 날 3일 커밋하면 섬이 이어지고 건너갈 수 있음
+- 머지 축제: 광장이 있는 섬에 머지가 들어오면 60초 축제
+- 사운드: 합성한 배경음·효과음·축제 음악 (M으로 음소거)
+- 메뉴바 상주, 새 소문 알림, 로그인 시 자동 실행
 
 ## 스펙
 
-| 영역       | 선택                          | 메모                                         |
-| ---------- | ----------------------------- | -------------------------------------------- |
-| 언어       | TypeScript (strict)           | 게임과 CLI를 한 언어로                       |
-| 3D         | Three.js 0.160                | 툰 셰이딩, 잉크 외곽선, 굴러가는 세계 셰이더 |
-| 빌드       | Vite                          |                                              |
-| 테스트     | Vitest                        | 순수 로직(이벤트 변환, 소문, 시간대) 위주    |
-| 린트·포맷  | ESLint + Prettier             |                                              |
-| CLI (`cv`) | Node 22 + `git log` 직접 실행 | git 라이브러리 의존성 없음                   |
-| CI         | GitHub Actions                | PR마다 `npm run check`                       |
-| 배포       | GitHub Pages                  | 공개할 때                                    |
-| 서버 · DB  | 없음 (local-first)            | 온라인 기능을 넣을 때 다시 결정              |
+| 영역       | 선택                                  | 메모                                         |
+| ---------- | ------------------------------------- | -------------------------------------------- |
+| 언어       | TypeScript (strict)                   | 게임과 CLI를 한 언어로                       |
+| 데스크톱   | Electron + electron-vite              | macOS dmg (electron-builder), 메뉴바·알림    |
+| 3D         | Three.js 0.160                        | 툰 셰이딩, 잉크 외곽선, 굴러가는 세계 셰이더 |
+| 사운드     | Web Audio API                         | 음원 파일 없이 합성                          |
+| 빌드       | Vite                                  |                                              |
+| 테스트     | Vitest                                | 순수 로직(이벤트 변환, 소문, 시간대) 위주    |
+| 린트·포맷  | ESLint + Prettier                     |                                              |
+| CLI (`cv`) | Node 22 + `git log` 직접 실행         | git 라이브러리 의존성 없음                   |
+| CI         | GitHub Actions                        | PR마다 `npm run check`                       |
+| 배포       | GitHub Releases (앱), Pages (웹 데모) | 공개할 때                                    |
+| 서버 · DB  | 없음 (local-first)                    | 온라인 기능을 넣을 때 다시 결정              |
 
 ### 데이터 흐름
 
 ```
-내 레포들 ──(cv sync: git log)──▶ village-events.json ──▶ 게임
-                                                         │
-                                         게임 진행 상태 ──▶ 브라우저 저장소
+내 레포들 ──(Electron 메인: git log + .git 감시)──▶ 이벤트 ──IPC──▶ 게임 화면
+                                                                  │
+                                                  게임 진행 상태 ──▶ localStorage
 ```
 
-- **커밋 데이터**: `cv sync`가 `village-events.json`을 만든다. 브라우저는 로컬 git을 못 읽으므로 CLI가 파일로 넘긴다.
-- **게임 상태** (자원, 건물, 호감도, 읽은 소문): `localStorage` JSON으로 시작해서 커지면 IndexedDB로 옮긴다. 저장 파일 내보내기·가져오기를 제공한다.
+- **커밋 데이터**: 데스크톱 앱 메인 프로세스가 `git log`를 직접 읽고 `.git`을 감시해 새 커밋을 바로 보낸다. `cv` CLI는 같은 코어를 쓰는 개발·디버깅용(웹 빌드용 `village-events.json` 생성).
+- **게임 상태** (자원 장부, 건물·장식, 다리·축제 장부, 읽은 소문, 소리 설정): `localStorage` JSON. 커지면 IndexedDB로 옮긴다.
+- 자세한 구조는 [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## 개발 시작
 
@@ -53,7 +66,7 @@ npm run check
 
 `npm run desktop:build`는 설치 파일 없이 데스크톱 번들을 만든다. 웹 개발 서버는 `npm run dev`, CLI는 `npm run cv -- add <경로>` 및 `npm run cv -- sync`로 사용할 수 있다. 설정은 CLI와 공유하며 `CV_HOME`으로 위치를 바꿀 수 있다.
 
-개발 서버와 로컬 preview에서 `#play`는 요약을 닫고, `#talk=momo`는 모모의 대화를 열며, `#night`는 밤 테마를 표시한다.
+개발 서버와 로컬 preview(데스크톱은 `CV_HASH`)에서 `#play`, `#talk=momo`, `#night`, `#build`, `#build-demo`, `#bridge-demo`, `#festival-demo` 같은 검증용 해시를 쓸 수 있다. 목록은 [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## 조작법
 
