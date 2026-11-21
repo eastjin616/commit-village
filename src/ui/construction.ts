@@ -14,6 +14,7 @@ export function createConstructionPanel(
   getBonus: () => number,
   onBuild: (id: Landmark) => void,
   onPlace: (id: DecorationKind) => void,
+  onVisibility: (open: boolean) => void = () => {},
 ) {
   const panel = document.createElement('section');
   panel.className = 'panel build-panel';
@@ -43,7 +44,7 @@ export function createConstructionPanel(
         render();
       }),
       button('닫기', () => {
-        panel.hidden = true;
+        close();
       }),
     );
     list.replaceChildren();
@@ -121,23 +122,30 @@ export function createConstructionPanel(
           def.cost,
           reason,
           () => {
-            panel.hidden = true;
+            close();
             onPlace(id);
           },
           '놓기',
         );
       }
   };
+  function close() {
+    if (!panel.hidden) {
+      panel.hidden = true;
+      onVisibility(false);
+    }
+  }
   panel.append(tabs, list);
   document.body.append(panel);
   return {
     open() {
       render();
-      panel.hidden = false;
+      if (panel.hidden) {
+        panel.hidden = false;
+        onVisibility(true);
+      }
     },
-    close() {
-      panel.hidden = true;
-    },
+    close,
     isOpen: () => !panel.hidden,
     refresh: render,
   };

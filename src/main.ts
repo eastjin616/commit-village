@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createSound } from './audio';
 import { createIsland } from './world/island';
 import { createFestivalVisual } from './world/festival';
 import { receiveFestivalConstruction } from './game/festival/batch';
@@ -91,6 +92,7 @@ async function start(): Promise<void> {
       ...demoNames.map((name) => ({ ...island, name, events: [] })),
     ];
   }
+  const sound = createSound(debugHash === '#night' ? 'night' : 'day');
   const storage = demo ? undefined : browserStorage();
   const progress = loadSave(storage);
   let ledger = loadLedger(storage);
@@ -107,7 +109,7 @@ async function start(): Promise<void> {
         announced: false,
       };
     }
-    completePairs(ledger);
+    if (completePairs(ledger).length) sound.play('bridge');
     saveLedger(storage, ledger);
   }
   updateBridges(now);
@@ -119,6 +121,7 @@ async function start(): Promise<void> {
   let construction: Construction = loadConstruction(storage, island.name, []);
   function receive(state: Construction, events: typeof island.events) {
     const batch = receiveFestivalConstruction(state, events);
+    if (batch.completed.length) sound.play('landmark');
     for (const id of batch.completed)
       state.buildRumors.push({
         id: `build:${id}`,
@@ -349,12 +352,16 @@ async function start(): Promise<void> {
     new Date().toISOString(),
   );
   let talking: (typeof residents)[number] | null = null;
-  const dialog = createDialog(island.name, (id) => {
-    if (!talking) return;
-    const key = rumorKey(talking.name, id);
-    if (!progress.readRumors.includes(key)) progress.readRumors.push(key);
-    saveProgress(progress, storage);
-  });
+  const dialog = createDialog(
+    island.name,
+    (id) => {
+      if (!talking) return;
+      const key = rumorKey(talking.name, id);
+      if (!progress.readRumors.includes(key)) progress.readRumors.push(key);
+      saveProgress(progress, storage);
+    },
+    (voice, length) => sound.dialogue(voice, length),
+  );
   if (debugHash === '#talk=momo') {
     const momo = residents[0];
     if (momo) {
@@ -412,11 +419,12 @@ async function start(): Promise<void> {
       toast.hidden = true;
     }, 2500);
   }
-  // Hooks for future sound effects.
   function onFestivalStart() {
+    sound.festivalStart();
     showToast('머지 축제가 열렸어!');
   }
   function onFestivalEnd() {
+    sound.festivalEnd();
     festivalVisual.hide();
   }
   function processFestival(
@@ -450,6 +458,7 @@ async function start(): Promise<void> {
       );
     });
     festivalVisual.show(festival.keyword);
+    onFestivalStart();
     pendingMerges = [];
   }
   let placement: {
@@ -545,6 +554,7 @@ async function start(): Promise<void> {
       }
     },
     (id) => beginPlacement(id),
+    (open) => sound.play(open ? 'open' : 'close'),
   );
   const buildButton = document.createElement('button');
   buildButton.className = 'btn build-button';
@@ -555,6 +565,20 @@ async function start(): Promise<void> {
     panel.open();
   };
   document.body.append(buildButton);
+  const soundButton = document.createElement('button');
+  soundButton.type = 'button';
+  soundButton.className = 'btn sound-button';
+  const updateSoundButton = () => {
+    soundButton.textContent = sound.muted() ? '소리 꺼짐 · M' : '소리 켜짐 · M';
+    soundButton.setAttribute('aria-pressed', String(!sound.muted()));
+  };
+  const toggleSound = () => {
+    sound.toggle();
+    updateSoundButton();
+  };
+  soundButton.onclick = toggleSound;
+  document.getElementById('hud')?.append(soundButton);
+  updateSoundButton();
   refreshConstruction();
   if (debugHash === '#build' || debugHash === '#build-demo') panel.open();
   function applyIsland(next: typeof island) {
@@ -632,7 +656,10 @@ async function start(): Promise<void> {
     if (next) applyIsland(next);
     else if (allIslands[0]) applyIsland(allIslands[0]);
     refreshSelect();
-    if (!festival) showToast('방금 커밋이 들어왔어!');
+    if (!festival) {
+      showToast('방금 커밋이 들어왔어!');
+      sound.play('resource');
+    }
   });
   function useBridge(name: string) {
     const entry = bridgeLabels.find((item) => item.name === name);
@@ -696,6 +723,7 @@ async function start(): Promise<void> {
         b.mesh.visible && b.mesh.position.distanceTo(player.group.position) < 2,
     );
     if (bug) {
+      sound.play('bug');
       bug.mesh.visible = false;
       progress.caughtBugs.push(bugKey(bug.event.id));
       progress.bonusStone++;
@@ -724,6 +752,7 @@ async function start(): Promise<void> {
       t.night && construction.landmarks.lighthouse.kind === 'complete';
     world.lighthouseLamp.color.set(t.night ? '#FFF1A8' : '#FFE38A');
     hud.setTime(time);
+    sound.setTime(time);
   }
   function changeTime(): void {
     time = nextTime(time);
@@ -754,6 +783,10 @@ async function start(): Promise<void> {
       target = null;
       event.preventDefault();
     }
+    if (key === 'm' && !event.repeat) {
+      toggleSound();
+      return;
+    }
     if (key === 'b' && !event.repeat) {
       if (panel.isOpen()) panel.close();
       else {
@@ -780,7 +813,10 @@ async function start(): Promise<void> {
     if (key === 't' && !event.repeat) changeTime();
     if (key === ' ' && !event.repeat && event.target === document.body) {
       if (dialog.isOpen()) dialog.advance();
-      else if (!recap.isOpen()) player.hop = 0.35;
+      else if (!recap.isOpen()) {
+        player.hop = 0.35;
+        sound.play('jump');
+      }
       event.preventDefault();
     }
   });
@@ -839,10 +875,11 @@ async function start(): Promise<void> {
               [...world.obstacles, ...bridgeObstacles],
             );
       if (success) {
+        sound.play('place');
         persistConstruction();
         refreshConstruction();
         cancelPlacement();
-      }
+      } else sound.play('invalid');
       return;
     }
     if (panel.isOpen()) return;
@@ -871,6 +908,7 @@ async function start(): Promise<void> {
             [
               '회수',
               () => {
+                sound.play('remove');
                 removeDecoration(construction, index);
                 persistConstruction();
                 refreshConstruction();
@@ -911,6 +949,7 @@ async function start(): Promise<void> {
     direction = new THREE.Vector3();
   camera.position.copy(player.group.position).add(offset);
   look.copy(player.group.position);
+  let nextStep = 0;
   function tick(): void {
     const dt = Math.min(clock.getDelta(), 0.05);
     if (pendingMerges.length && !recap.isOpen()) {
@@ -947,6 +986,10 @@ async function start(): Promise<void> {
     }
     const moving = direction.lengthSq() > 0;
     if (moving) {
+      if (clock.elapsedTime >= nextStep) {
+        sound.play('step');
+        nextStep = clock.elapsedTime + 0.38;
+      }
       direction.normalize();
       player.group.position.addScaledVector(direction, 4.6 * dt);
       Object.assign(

@@ -18,7 +18,11 @@ export function formatDialogTime(date: Date, now: Date): string {
   if (elapsed >= 2 && elapsed < 7) return `${elapsed}일 전`;
   return `${date.getMonth() + 1}월 ${date.getDate()}일`;
 }
-export function createDialog(island: string, onRead: (id: string) => void) {
+export function createDialog(
+  island: string,
+  onRead: (id: string) => void,
+  onSpeak: (voice: Personality, length: number) => void = () => {},
+) {
   const box = document.createElement('div');
   box.id = 'dialog';
   box.className = 'panel';
@@ -47,6 +51,7 @@ export function createDialog(island: string, onRead: (id: string) => void) {
           ? idleDialogue(personality, idle)
           : '아직 못 들었어. 새로운 소식이 오면 알려줄게.';
     box.append(title, text);
+    onSpeak(personality, text.textContent.length);
     if (event && !special) {
       onRead(event.id);
       const source = document.createElement('div');

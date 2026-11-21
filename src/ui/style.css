@@ -34,6 +34,10 @@ canvas {
   gap: 4px;
   pointer-events: none;
 }
+#hud .sound-button {
+  position: static;
+  pointer-events: auto;
+}
 .name {
   font-size: 22px;
   font-weight: bold;
