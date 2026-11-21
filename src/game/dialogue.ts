@@ -30,6 +30,10 @@ export function dialogue(
 ): string {
   const keyword = safeText(event.keyword.trim()).slice(0, 30);
   let subject = subjects[event.type];
+  if (event.kind === 'bridge' && event.build)
+    return voices[personality](
+      `${safeText(event.build).slice(0, 30)}섬과 다리가 이어졌대`,
+    );
   if (event.kind === 'build' && event.build)
     return voices[personality](`새 ${safeText(event.build)}이 완성됐대`);
   if (event.tags.includes('merge'))

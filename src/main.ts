@@ -1,5 +1,18 @@
 import * as THREE from 'three';
 import { createIsland } from './world/island';
+import { bridgeModel, bridgeSites, bridgeObstacles } from './world/bridges';
+import {
+  bridgeRumors,
+  bridgeLabel,
+  completePairs,
+  loadLedger,
+  notice,
+  pairKey,
+  saveLedger,
+  assignBridgeSlots,
+  updateLedger,
+} from './game/bridges/bridges';
+import { safeText } from './game/dialogue';
 import { placementVisibility } from './ui/placement';
 import { nextTime, themes, type TimeOfDay } from './world/timeOfDay';
 import { createCharacters } from './game/characters';
@@ -52,10 +65,45 @@ async function start(): Promise<void> {
     ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
       ? location.hash
       : '';
+  const bridgeDemo = debugHash === '#bridge-demo';
   const demo =
-    debugHash === '#build-demo' || debugHash === '#build-place=bench';
+    bridgeDemo ||
+    debugHash === '#build-demo' ||
+    debugHash === '#build-place=bench';
+  const demoNames = ['솔바람', '별빛', '구름']
+    .filter((name) => name !== island.name)
+    .slice(0, 2);
+  if (bridgeDemo) {
+    allIslands = [
+      island,
+      ...demoNames.map((name) => ({ ...island, name, events: [] })),
+    ];
+  }
   const storage = demo ? undefined : browserStorage();
   const progress = loadSave(storage);
+  let ledger = loadLedger(storage);
+  function updateBridges(at = new Date().toISOString()) {
+    ledger = updateLedger(ledger, allIslands, at);
+    if (bridgeDemo) {
+      ledger.pairs[pairKey(island.name, demoNames[0] ?? '솔바람')] = {
+        days: ['2026-01-01', '2026-01-02', '2026-01-03'],
+        announced: true,
+        completedAt: now,
+      };
+      ledger.pairs[pairKey(island.name, demoNames[1] ?? '별빛')] = {
+        days: ['2026-01-01', '2026-01-02'],
+        announced: false,
+      };
+    }
+    completePairs(ledger);
+    saveLedger(storage, ledger);
+  }
+  updateBridges(now);
+  const neighbors = (name: string) =>
+    assignBridgeSlots(
+      allIslands.map((item) => item.name),
+      ledger,
+    )[name] ?? [];
   let construction: Construction = loadConstruction(storage, island.name, []);
   function receive(state: Construction, events: typeof island.events) {
     const completed = receiveEvents(state, events);
@@ -75,7 +123,7 @@ async function start(): Promise<void> {
       });
   }
   receive(construction, island.events);
-  if (demo) {
+  if (demo && !bridgeDemo) {
     if (debugHash === '#build-place=bench')
       receiveEvents(
         construction,
@@ -106,7 +154,10 @@ async function start(): Promise<void> {
   };
   persistConstruction();
   const recap = createRecap(
-    island,
+    {
+      ...island,
+      events: [...island.events, ...bridgeRumors(ledger, island.name)],
+    },
     progress.lastVisitAt,
     now,
     [
@@ -116,6 +167,7 @@ async function start(): Promise<void> {
       '#build',
       '#build-demo',
       '#build-place=bench',
+      '#bridge-demo',
     ].includes(debugHash),
   );
   progress.lastVisitAt = now;
@@ -208,6 +260,44 @@ async function start(): Promise<void> {
     ...place,
     label: labels.create(place.text, true),
   }));
+  const bridgeGroup = new THREE.Group();
+  scene.add(bridgeGroup);
+  let bridgeLabels: {
+    label: HTMLDivElement;
+    pos: THREE.Vector3;
+    name: string;
+    days: number;
+  }[] = [];
+  function refreshBridges() {
+    bridgeLabels.forEach((entry) => entry.label.remove());
+    bridgeGroup.traverse((object) => {
+      if (object instanceof THREE.Mesh) {
+        object.geometry.dispose();
+        const materials = Array.isArray(object.material)
+          ? object.material
+          : [object.material];
+        materials.forEach((material) => material.dispose());
+      }
+    });
+    bridgeGroup.clear();
+    bridgeLabels = neighbors(island.name).flatMap((entry, index) => {
+      const site = bridgeSites[index];
+      if (!site) return [];
+      const model = bridgeModel(entry.days);
+      model.position.set(site.x, 0, site.z);
+      model.rotation.y = site.angle;
+      model.userData.bridgeName = entry.name;
+      bridgeGroup.add(model);
+      return [
+        {
+          ...entry,
+          label: labels.create(bridgeLabel(entry.name, entry.days), true),
+          pos: new THREE.Vector3(site.x, 1.8, site.z),
+        },
+      ];
+    });
+  }
+  refreshBridges();
   let time: TimeOfDay = debugHash === '#night' ? 'night' : 'day';
   const hud = createHud(() => changeTime(), island.name, loaded.sample);
   const bonus = () =>
@@ -218,7 +308,11 @@ async function start(): Promise<void> {
   };
   updateResources();
   let rumors = knownRumors(
-    [...island.events, ...construction.buildRumors],
+    [
+      ...island.events,
+      ...construction.buildRumors,
+      ...bridgeRumors(ledger, island.name),
+    ],
     villagers.map((v) => v.name),
     new Date().toISOString(),
   );
@@ -357,7 +451,7 @@ async function start(): Promise<void> {
       validPlacement(
         construction,
         point,
-        world.obstacles,
+        [...world.obstacles, ...bridgeObstacles],
         placement.moving ?? -1,
       ),
     );
@@ -394,47 +488,104 @@ async function start(): Promise<void> {
     refreshConstruction();
     updateResources();
     rumors = knownRumors(
-      [...island.events, ...construction.buildRumors],
+      [
+        ...island.events,
+        ...construction.buildRumors,
+        ...bridgeRumors(ledger, island.name),
+      ],
       villagers.map((v) => v.name),
       new Date().toISOString(),
     );
     updateBugs();
+    refreshBridges();
     dialog.close();
     talking = null;
   }
-  if (allIslands.length > 1) {
-    const select = document.createElement('select');
-    select.setAttribute('aria-label', '섬 선택');
+  let select: HTMLSelectElement | undefined;
+  function switchIsland(next: typeof island) {
+    if (!demo) localStorage.setItem('cv-selected-island', next.name);
+    applyIsland(next);
+    if (select) select.value = next.name;
+  }
+  function refreshSelect() {
+    if (allIslands.length < 2) {
+      select?.remove();
+      select = undefined;
+      return;
+    }
+    if (!select) {
+      select = document.createElement('select');
+      select.setAttribute('aria-label', '섬 선택');
+      select.onchange = () => {
+        const next = allIslands.find((item) => item.name === select?.value);
+        if (next) switchIsland(next);
+      };
+      document.getElementById('hud')?.append(select);
+    }
+    select.replaceChildren();
     for (const item of allIslands) {
       const option = document.createElement('option');
       option.value = item.name;
-      option.textContent = item.name;
+      option.textContent = safeText(item.name).slice(0, 30);
       select.append(option);
     }
     select.value = island.name;
-    select.onchange = () => {
-      const next = allIslands.find((item) => item.name === select.value);
-      if (next) {
-        if (!demo) localStorage.setItem('cv-selected-island', next.name);
-        applyIsland(next);
-      }
-    };
-    document.getElementById('hud')?.append(select);
   }
+  refreshSelect();
   window.village?.onEventsUpdated((data) => {
+    if (bridgeDemo) return;
     allIslands = data.islands;
+    updateBridges();
     const next = allIslands.find((item) => item.name === island.name);
     if (next) applyIsland(next);
+    else if (allIslands[0]) applyIsland(allIslands[0]);
+    refreshSelect();
     toast.textContent = '방금 커밋이 들어왔어!';
     toast.hidden = false;
     window.setTimeout(() => {
       toast.hidden = true;
     }, 2500);
   });
+  function useBridge(name: string) {
+    const entry = bridgeLabels.find((item) => item.name === name);
+    if (!entry) return;
+    if (entry.days < 3) {
+      toast.textContent = notice(name, entry.days);
+      toast.hidden = false;
+      window.setTimeout(() => {
+        toast.hidden = true;
+      }, 2500);
+      return;
+    }
+    const next = allIslands.find((item) => item.name === name);
+    if (!next) return;
+    const previous = island.name;
+    switchIsland(next);
+    const index = neighbors(next.name).findIndex(
+      (item) => item.name === previous,
+    );
+    const site = index < 0 ? undefined : bridgeSites[index];
+    if (site) {
+      const arrival = resolve(
+        { x: site.x * 0.85, z: site.z * 0.85 },
+        0.45,
+        world.obstacles,
+      );
+      player.group.position.set(arrival.x, 0, arrival.z);
+      target = null;
+    }
+  }
   function interact() {
     if (recap.isOpen() || placement) return;
     if (dialog.isOpen()) {
       dialog.advance();
+      return;
+    }
+    const nearBridge = bridgeLabels.find(
+      (entry) => entry.pos.distanceTo(player.group.position) < 3,
+    );
+    if (nearBridge) {
+      useBridge(nearBridge.name);
       return;
     }
     const nearResident = residents.find(
@@ -587,7 +738,7 @@ async function start(): Promise<void> {
               placement.kind,
               point,
               placement.rotation,
-              world.obstacles,
+              [...world.obstacles, ...bridgeObstacles],
               bonus(),
             )
           : moveDecoration(
@@ -595,7 +746,7 @@ async function start(): Promise<void> {
               placement.moving,
               point,
               placement.rotation,
-              world.obstacles,
+              [...world.obstacles, ...bridgeObstacles],
             );
       if (success) {
         persistConstruction();
@@ -605,6 +756,17 @@ async function start(): Promise<void> {
       return;
     }
     if (panel.isOpen()) return;
+    const bridgeHit = ray.intersectObjects(bridgeGroup.children, true)[0]
+      ?.object;
+    if (bridgeHit) {
+      let node: THREE.Object3D | null = bridgeHit;
+      while (node && node.parent !== bridgeGroup) node = node.parent;
+      const name: unknown = node?.userData.bridgeName;
+      if (typeof name === 'string') {
+        useBridge(name);
+        return;
+      }
+    }
     const selected = ray.intersectObjects(models.children, true)[0]?.object;
     if (selected) {
       let node: THREE.Object3D | null = selected;
@@ -771,11 +933,20 @@ async function start(): Promise<void> {
         bug.mesh.visible &&
         bug.mesh.position.distanceTo(player.group.position) < 2,
     );
+    const nearBridge = bridgeLabels.find(
+      (entry) => entry.pos.distanceTo(player.group.position) < 3,
+    );
     prompt.hidden =
-      !!placement || recap.isOpen() || dialog.isOpen() || (!nearby && !nearBug);
-    prompt.textContent = nearby
-      ? `${nearby.name}와 이야기하기 · E / 탭`
-      : '벌레 잡기 · E / 탭';
+      !!placement ||
+      recap.isOpen() ||
+      dialog.isOpen() ||
+      (!nearby && !nearBug && !nearBridge);
+    prompt.textContent = nearBridge
+      ? '다리 살펴보기 · E / 탭'
+      : nearby
+        ? `${nearby.name}와 이야기하기 · E / 탭`
+        : '벌레 잡기 · E / 탭';
+    for (const entry of bridgeLabels) labels.update(entry.label, entry.pos);
     for (const p of places) {
       const near =
         Math.hypot(

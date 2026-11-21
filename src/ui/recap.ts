@@ -31,7 +31,7 @@ export function createRecap(
   const list = document.createElement('ul');
   const recent = recentEvents(island.events, lastVisitAt, now);
   const groups = new Map<string, typeof recent>();
-  for (const event of recent)
+  for (const event of recent.filter((event) => event.kind !== 'bridge'))
     groups.set(event.type, [...(groups.get(event.type) ?? []), event]);
   for (const events of [...groups.values()].slice(0, 4)) {
     const event = events[0];
@@ -42,6 +42,11 @@ export function createRecap(
     const message = document.createElement('span');
     message.textContent = safeText(event.message);
     item.append(title, message);
+    list.append(item);
+  }
+  for (const event of recent.filter((event) => event.kind === 'bridge')) {
+    const item = document.createElement('li');
+    item.textContent = `다리가 이어졌어 · ${safeText(event.build ?? '').slice(0, 30)}섬`;
     list.append(item);
   }
   if (!recent.length) {

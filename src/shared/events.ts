@@ -11,7 +11,7 @@ export type EventType = (typeof eventTypes)[number];
 export type EventTag = 'merge' | 'night' | 'weekend' | 'big';
 export interface VillageEvent {
   id: string;
-  kind?: 'build';
+  kind?: 'build' | 'bridge';
   build?: string;
   at: string;
   type: EventType;
