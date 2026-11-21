@@ -1,5 +1,14 @@
 import * as THREE from 'three';
 import { createIsland } from './world/island';
+import { createFestivalVisual } from './world/festival';
+import { receiveFestivalConstruction } from './game/festival/batch';
+import {
+  loadFestival,
+  saveFestival,
+  receiveMerges,
+  expireFestival,
+  type ActiveFestival,
+} from './game/festival/festival';
 import { bridgeModel, bridgeSites, bridgeObstacles } from './world/bridges';
 import {
   bridgeRumors,
@@ -13,6 +22,7 @@ import {
   updateLedger,
 } from './game/bridges/bridges';
 import { safeText } from './game/dialogue';
+import { recentEvents } from './game/recap';
 import { placementVisibility } from './ui/placement';
 import { nextTime, themes, type TimeOfDay } from './world/timeOfDay';
 import { createCharacters } from './game/characters';
@@ -66,8 +76,10 @@ async function start(): Promise<void> {
       ? location.hash
       : '';
   const bridgeDemo = debugHash === '#bridge-demo';
+  const festivalDemo = debugHash === '#festival-demo';
   const demo =
     bridgeDemo ||
+    festivalDemo ||
     debugHash === '#build-demo' ||
     debugHash === '#build-place=bench';
   const demoNames = ['솔바람', '별빛', '구름']
@@ -106,8 +118,8 @@ async function start(): Promise<void> {
     )[name] ?? [];
   let construction: Construction = loadConstruction(storage, island.name, []);
   function receive(state: Construction, events: typeof island.events) {
-    const completed = receiveEvents(state, events);
-    for (const id of completed)
+    const batch = receiveFestivalConstruction(state, events);
+    for (const id of batch.completed)
       state.buildRumors.push({
         id: `build:${id}`,
         kind: 'build',
@@ -121,8 +133,23 @@ async function start(): Promise<void> {
         deleted: 0,
         files: 0,
       });
+    return batch.plazaComplete;
   }
-  receive(construction, island.events);
+  let festivalLedger = loadFestival(storage, island.name, island.events);
+  const startupRecent = recentEvents(island.events, progress.lastVisitAt, now);
+  const recentIds = new Set(startupRecent.map((event) => event.id));
+  receiveMerges(
+    festivalLedger,
+    island.events.filter((event) => !recentIds.has(event.id)),
+    false,
+    Date.parse(now),
+    null,
+  );
+  saveFestival(storage, island.name, festivalLedger);
+  let festival: ActiveFestival | null = null;
+  let missingPlaza = false;
+  let pendingMerges = startupRecent;
+  const startupPlazaComplete = receive(construction, island.events);
   if (demo && !bridgeDemo) {
     if (debugHash === '#build-place=bench')
       receiveEvents(
@@ -168,6 +195,7 @@ async function start(): Promise<void> {
       '#build-demo',
       '#build-place=bench',
       '#bridge-demo',
+      '#festival-demo',
     ].includes(debugHash),
   );
   progress.lastVisitAt = now;
@@ -208,6 +236,10 @@ async function start(): Promise<void> {
   scene.add(sun);
   scene.add(sun.target);
   const world = createIsland(scene);
+  const festivalVisual = createFestivalVisual(
+    scene,
+    () => reduceMotion.matches,
+  );
   const { critter, animateWalk, faceTowards } = createCharacters(
     scene,
     world.mesh,
@@ -373,6 +405,53 @@ async function start(): Promise<void> {
   toast.id = 'toast';
   toast.hidden = true;
   document.body.append(toast);
+  function showToast(message: string) {
+    toast.textContent = message;
+    toast.hidden = false;
+    window.setTimeout(() => {
+      toast.hidden = true;
+    }, 2500);
+  }
+  // Hooks for future sound effects.
+  function onFestivalStart() {
+    showToast('머지 축제가 열렸어!');
+  }
+  function onFestivalEnd() {
+    festivalVisual.hide();
+  }
+  function processFestival(
+    events: typeof island.events,
+    plazaComplete: boolean,
+  ) {
+    const result = receiveMerges(
+      festivalLedger,
+      events,
+      plazaComplete,
+      Date.now(),
+      festival,
+    );
+    saveFestival(storage, island.name, festivalLedger);
+    if (result.kind === 'missing-plaza') missingPlaza = true;
+    if (result.kind === 'started' || result.kind === 'extended') {
+      festival = result.active;
+      missingPlaza = false;
+      festivalVisual.show(festival.keyword);
+      if (result.kind === 'started') onFestivalStart();
+    }
+  }
+  if (festivalDemo) {
+    festival = { endsAt: Date.now() + 60000, keyword: '로그인 정리' };
+    residents.forEach((resident, index) => {
+      const angle = (index * Math.PI * 2) / residents.length;
+      resident.group.position.set(
+        6 + Math.cos(angle) * 3,
+        0,
+        5 + Math.sin(angle) * 3,
+      );
+    });
+    festivalVisual.show(festival.keyword);
+    pendingMerges = [];
+  }
   let placement: {
     kind: DecorationKind;
     rotation: Rotation;
@@ -479,11 +558,24 @@ async function start(): Promise<void> {
   refreshConstruction();
   if (debugHash === '#build' || debugHash === '#build-demo') panel.open();
   function applyIsland(next: typeof island) {
+    const changed = island.name !== next.name;
+    if (changed) {
+      if (festival) onFestivalEnd();
+      festival = null;
+      missingPlaza = false;
+      pendingMerges = [];
+      festivalLedger = loadFestival(storage, next.name, next.events);
+    }
     island = next;
     hud.setIsland(island.name);
     dialog.setIsland(island.name);
     construction = loadConstruction(storage, island.name, []);
-    receive(construction, island.events);
+    const pendingIds = new Set(pendingMerges.map((event) => event.id));
+    const plazaComplete = receive(construction, island.events);
+    processFestival(
+      island.events.filter((event) => !pendingIds.has(event.id)),
+      plazaComplete,
+    );
     persistConstruction();
     refreshConstruction();
     updateResources();
@@ -540,11 +632,7 @@ async function start(): Promise<void> {
     if (next) applyIsland(next);
     else if (allIslands[0]) applyIsland(allIslands[0]);
     refreshSelect();
-    toast.textContent = '방금 커밋이 들어왔어!';
-    toast.hidden = false;
-    window.setTimeout(() => {
-      toast.hidden = true;
-    }, 2500);
+    if (!festival) showToast('방금 커밋이 들어왔어!');
   });
   function useBridge(name: string) {
     const entry = bridgeLabels.find((item) => item.name === name);
@@ -598,7 +686,9 @@ async function start(): Promise<void> {
         nearResident.personality,
         rumors[nearResident.name] ?? [],
         island.idleDays ?? 0,
+        festival ? 'festival' : missingPlaza ? 'missing-plaza' : null,
       );
+      missingPlaza = false;
       return;
     }
     const bug = bugs.find(
@@ -823,6 +913,15 @@ async function start(): Promise<void> {
   look.copy(player.group.position);
   function tick(): void {
     const dt = Math.min(clock.getDelta(), 0.05);
+    if (pendingMerges.length && !recap.isOpen()) {
+      processFestival(pendingMerges, startupPlazaComplete);
+      pendingMerges = [];
+    }
+    if (festival && !expireFestival(festival, Date.now())) {
+      festival = null;
+      onFestivalEnd();
+    }
+    festivalVisual.update(clock.elapsedTime, time === 'night');
     const input =
       recap.isOpen() || panel.isOpen() || placement
         ? { x: 0, z: 0 }
@@ -857,7 +956,27 @@ async function start(): Promise<void> {
       faceTowards(player, direction.x, direction.z, dt);
     }
     animateWalk(player, moving, dt);
-    for (const v of residents) {
+    for (const [index, v] of residents.entries()) {
+      if (festival) {
+        const angle = (index * Math.PI * 2) / residents.length;
+        const destination = new THREE.Vector3(
+          6 + Math.cos(angle) * 3,
+          0,
+          5 + Math.sin(angle) * 3,
+        );
+        direction.copy(destination).sub(v.group.position);
+        if (direction.length() > 0.4) {
+          direction.normalize();
+          v.group.position.addScaledVector(direction, v.speed * dt);
+          faceTowards(v, direction.x, direction.z, dt);
+          animateWalk(v, true, dt, v.speed / 3);
+        } else {
+          if (v.hop <= 0) v.hop = 0.35;
+          animateWalk(v, false, dt);
+        }
+        v.target = null;
+        continue;
+      }
       const p = v.group.position,
         toPlayer = temp.copy(player.group.position).sub(p);
       if (toPlayer.length() < 2.2) {

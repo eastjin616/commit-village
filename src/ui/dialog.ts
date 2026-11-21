@@ -1,6 +1,7 @@
 import type { VillageEvent } from '../shared/events';
 import {
   dialogue,
+  festivalDialogue,
   idleDialogue,
   safeText,
   type Personality,
@@ -31,19 +32,22 @@ export function createDialog(island: string, onRead: (id: string) => void) {
   let name = '';
   let personality: Personality = 'chatty';
   let idle = 0;
+  let special: 'festival' | 'missing-plaza' | null = null;
   function show() {
     box.replaceChildren();
     const title = document.createElement('strong');
     title.textContent = name;
     const text = document.createElement('p');
     const event = items[index];
-    text.textContent = event
-      ? dialogue(personality, event)
-      : idle
-        ? idleDialogue(personality, idle)
-        : '아직 못 들었어. 새로운 소식이 오면 알려줄게.';
+    text.textContent = special
+      ? festivalDialogue(personality, special)
+      : event
+        ? dialogue(personality, event)
+        : idle
+          ? idleDialogue(personality, idle)
+          : '아직 못 들었어. 새로운 소식이 오면 알려줄게.';
     box.append(title, text);
-    if (event) {
+    if (event && !special) {
       onRead(event.id);
       const source = document.createElement('div');
       source.className = 'source';
@@ -58,7 +62,7 @@ export function createDialog(island: string, onRead: (id: string) => void) {
     box.hidden = true;
   }
   function advance() {
-    if (index + 1 < items.length) {
+    if (!special && index + 1 < items.length) {
       index++;
       show();
     } else close();
@@ -70,11 +74,13 @@ export function createDialog(island: string, onRead: (id: string) => void) {
       voice: Personality,
       rumors: VillageEvent[],
       idleDays: number,
+      kind: typeof special = null,
     ) {
       name = who;
       personality = voice;
       items = rumors;
       idle = idleDays;
+      special = kind;
       index = 0;
       box.hidden = false;
       show();

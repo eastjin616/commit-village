@@ -63,3 +63,23 @@ export function dialogue(
 export function idleDialogue(personality: Personality, days: number): string {
   return voices[personality](`${days}일 동안 조용했어. 보고 싶었어`);
 }
+export function festivalDialogue(
+  personality: Personality,
+  kind: 'festival' | 'missing-plaza',
+): string {
+  const lines: Record<Personality, Record<typeof kind, string>> = {
+    chatty: {
+      festival: '축제야! 모두 광장으로 모여!',
+      'missing-plaza': '광장이 있으면 축제를 열 텐데!',
+    },
+    careful: {
+      festival: '축제 준비가 잘 됐는지 살펴볼게.',
+      'missing-plaza': '광장이 있으면 축제를 차근차근 준비할 텐데.',
+    },
+    lazy: {
+      festival: '축제라니 좋아. 느긋하게 즐기자.',
+      'missing-plaza': '광장이 있으면 축제를 열고 느긋하게 쉴 텐데.',
+    },
+  };
+  return lines[personality][kind];
+}
