@@ -1,5 +1,6 @@
 export const themes = {
   day: {
+    lantern: 0,
     label: '낮',
     sky: '#BFE7F0',
     fog: '#BFE7F0',
@@ -12,6 +13,7 @@ export const themes = {
     night: false,
   },
   dawn: {
+    lantern: 0.6,
     label: '새벽',
     sky: '#D8B7D6',
     fog: '#D8B7D6',
@@ -24,6 +26,7 @@ export const themes = {
     night: false,
   },
   sunset: {
+    lantern: 0.6,
     label: '노을',
     sky: '#F6C2A4',
     fog: '#F6C2A4',
@@ -36,6 +39,7 @@ export const themes = {
     night: false,
   },
   night: {
+    lantern: 1,
     label: '밤',
     sky: '#1F2B4A',
     fog: '#1F2B4A',

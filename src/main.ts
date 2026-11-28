@@ -1048,6 +1048,7 @@ async function start(): Promise<void> {
     hemiSky: string;
     hemiGround: string;
     hemiI: number;
+    lantern: number;
     sun: string;
     sunI: number;
   };
@@ -1063,7 +1064,7 @@ async function start(): Promise<void> {
     'hemiGround',
     'sun',
   ] as const;
-  const numberKeys = ['hemiI', 'sunI'] as const;
+  const numberKeys = ['hemiI', 'sunI', 'lantern'] as const;
   function mixTheme(
     a: VisualTheme,
     b: VisualTheme,
@@ -1480,6 +1481,7 @@ async function start(): Promise<void> {
       ),
     );
     renderTheme(currentTheme);
+    world.setLantern(currentTheme.lantern);
     if (owlModel.group.visible) {
       owlModel.head.rotation.z = reduceMotion.matches
         ? 0
@@ -1562,6 +1564,11 @@ async function start(): Promise<void> {
         if (previous === 'inside' && v.bedtime === 'comingOut')
           v.group.position.copy(home.door);
       }
+      home.setSmoke(
+        v.bedtime === 'inside',
+        clock.elapsedTime,
+        reduceMotion.matches,
+      );
       if (doorSequence?.resident === v) {
         const sequence = doorSequence;
         if (v.bedtime !== 'answeringDoor') {

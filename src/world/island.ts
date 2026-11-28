@@ -2,6 +2,7 @@ import { owlPerch } from './owl';
 import * as THREE from 'three';
 import { bend } from './bend';
 import { useModel } from './models';
+import { landmarkDefinitions } from '../game/construction/construction';
 import type {
   Landmark,
   LandmarkState,
@@ -111,6 +112,7 @@ export function createIsland(scene: THREE.Scene) {
     door: THREE.Vector3;
     setGlow: (amount: number) => void;
     syncWindow: () => void;
+    setSmoke: (inside: boolean, elapsed: number, reduced: boolean) => void;
   }[] = [];
 
   const haloCanvas = document.createElement('canvas');
@@ -125,6 +127,13 @@ export function createIsland(scene: THREE.Scene) {
     haloContext.fillRect(0, 0, 64, 64);
   }
   const haloTexture = new THREE.CanvasTexture(haloCanvas);
+
+  const smokeGeometry = new THREE.SphereGeometry(0.14, 7, 5);
+  const smokeMaterials = Array.from({ length: 4 }, () =>
+    B('#D8D8D2', { transparent: true, opacity: 0, depthWrite: false }),
+  );
+  let lanternGlow: THREE.MeshBasicMaterial;
+  let lanternLight: THREE.PointLight;
 
   function house(x: number, z: number, roof: string, label: string) {
     const g = new THREE.Group();
@@ -243,7 +252,35 @@ export function createIsland(scene: THREE.Scene) {
       pool.opacity = amount * 0.3;
       light.intensity = amount * 1.6;
     };
+    const chimney = mesh(
+      new THREE.BoxGeometry(0.26, 0.65, 0.26),
+      M('#A88C79'),
+      x + 0.55,
+      2.8,
+      z - 0.3,
+    );
+    chimney.castShadow = true;
+    const smoke = smokeMaterials.map((material) => {
+      const puff = new THREE.Mesh(smokeGeometry, material);
+      puff.position.set(x + 0.55, 3.15, z - 0.3);
+      puff.visible = false;
+      scene.add(puff);
+      return puff;
+    });
+    const setSmoke = (inside: boolean, elapsed: number, reduced: boolean) => {
+      smoke.forEach((puff, index) => {
+        puff.visible = inside && (!reduced || index < 2);
+        const phase = reduced
+          ? 0.2 + index * 0.3
+          : (elapsed * 0.12 + index / smoke.length) % 1;
+        puff.position.y = 3.15 + phase * 0.9;
+        puff.position.x = x + 0.55 + phase * 0.12;
+        puff.scale.setScalar(0.65 + phase);
+        smokeMaterials[index]!.opacity = (1 - phase) * 0.38;
+      });
+    };
     homes.push({
+      setSmoke,
       door: new THREE.Vector3(x, 0, z + 2.45),
       setGlow,
       syncWindow,
@@ -346,7 +383,29 @@ export function createIsland(scene: THREE.Scene) {
       z,
     );
     t.rotation.y = 0.4;
-    obstacles.push({ x, z, r: 1.2 });
+    mesh(
+      new THREE.BoxGeometry(0.24, 0.3, 0.24),
+      M('#80583D'),
+      x + 1,
+      0.25,
+      z + 0.7,
+    );
+    lanternGlow = B('#FFD27A', {
+      transparent: true,
+      opacity: 0,
+      toneMapped: false,
+    });
+    mesh(
+      new THREE.BoxGeometry(0.19, 0.22, 0.19),
+      lanternGlow,
+      x + 1,
+      0.33,
+      z + 0.7,
+    );
+    lanternLight = new THREE.PointLight('#FFD27A', 0, 3, 2);
+    lanternLight.position.set(x + 1, 0.5, z + 0.7);
+    scene.add(lanternLight);
+    obstacles.push({ x, z, r: 1.4 });
     places.push({ pos: new THREE.Vector3(x, 2.4, z), text: '내 텐트' });
   }
   function workshop(x: number, z: number) {
@@ -513,6 +572,7 @@ export function createIsland(scene: THREE.Scene) {
     const sign = new THREE.Group(),
       scaffold = new THREE.Group();
     sign.position.copy(model.position);
+    sign.scale.setScalar(1.6);
     scaffold.position.copy(model.position);
     scene.add(sign, scaffold);
     mesh(new THREE.BoxGeometry(0.12, 1, 0.12), M('#9A6B45'), 0, 0.5, 0, sign);
@@ -553,14 +613,17 @@ export function createIsland(scene: THREE.Scene) {
       context.fillRect(0, 0, 512, 256);
       context.fillStyle = '#2E2A26';
       context.textAlign = 'center';
-      context.font = 'bold 68px sans-serif';
-      context.fillText('공사 예정지', 256, 152);
+      context.font = 'bold 112px sans-serif';
+      context.fillText(landmarkDefinitions[id].name, 256, 110, 490);
+      context.fillText('예정지', 256, 235, 490);
       const texture = new THREE.CanvasTexture(canvas);
-      const label = new THREE.Sprite(
-        new THREE.SpriteMaterial({ map: texture }),
+      texture.colorSpace = THREE.SRGBColorSpace;
+      // 카메라를 향하는 스프라이트는 판 윗면과 겹쳐 윗줄이 가려진다. 판 앞면에 붙인다.
+      const label = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.06, 0.53),
+        new THREE.MeshStandardMaterial({ map: texture, roughness: 0.9 }),
       );
-      label.scale.set(1.05, 0.52, 1);
-      label.position.set(0, 1.15, 0.12);
+      label.position.set(0, 1.15, 0.065);
       sign.add(label);
     }
     sites[id] = { model, sign, scaffold };
@@ -656,6 +719,10 @@ export function createIsland(scene: THREE.Scene) {
 
   return {
     obstacles,
+    setLantern: (amount: number) => {
+      lanternGlow.opacity = amount;
+      lanternLight.intensity = amount * 0.8;
+    },
     landmarkModel: (id: Landmark) => sites[id].model,
     landmarkPosition: (id: Landmark) => sites[id].model.position,
     setLandmarks,

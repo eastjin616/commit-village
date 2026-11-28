@@ -27,6 +27,8 @@ import {
   validatePath,
   validatePaths,
 } from './helpers';
+import { formatVersion } from './version';
+declare const __BUILD_DATE__: string;
 import type { VillageEvents } from '../src/shared/events';
 
 let window: BrowserWindow;
@@ -68,6 +70,10 @@ function updateTray(): void {
         },
       },
       { type: 'separator' },
+      {
+        label: formatVersion(app.getVersion(), __BUILD_DATE__),
+        enabled: false,
+      },
       {
         label: '종료',
         click: () => {
@@ -161,6 +167,11 @@ function trusted(event: Electron.IpcMainInvokeEvent): void {
 app
   .whenReady()
   .then(async () => {
+    app.setAboutPanelOptions({
+      applicationName: '커밋 마을',
+      applicationVersion: app.getVersion(),
+      version: __BUILD_DATE__,
+    });
     entries = await load();
     notifications = await loadNotifications();
     await syncAll();
