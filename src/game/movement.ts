@@ -38,3 +38,54 @@ export function resolve(
   }
   return { x, z };
 }
+
+export const CHARACTER_RADIUS = 0.45;
+
+export function selectWanderTarget(
+  candidate: () => Point,
+  obstacles: readonly Obstacle[],
+  occupied: readonly Point[],
+  attempts = 12,
+): Point | null {
+  for (let i = 0; i < attempts; i++) {
+    const p = candidate();
+    if (Math.hypot(p.x, p.z) > islandRadiusAt(p.x, p.z) - 0.7) continue;
+    if (obstacles.some((o) => Math.hypot(p.x - o.x, p.z - o.z) < o.r + 0.6))
+      continue;
+    if (occupied.some((o) => Math.hypot(p.x - o.x, p.z - o.z) < 1.2)) continue;
+    return p;
+  }
+  return null;
+}
+
+export function separateCharacters(
+  player: Point,
+  residents: readonly Point[],
+  obstacles: readonly Obstacle[],
+): { player: Point; residents: Point[] } {
+  let p = resolve(player, CHARACTER_RADIUS, obstacles);
+  const others = residents.map((v) => resolve(v, CHARACTER_RADIUS, obstacles));
+  const separate = (a: Point, b: Point, share: number) => {
+    const dx = a.x - b.x,
+      dz = a.z - b.z,
+      distance = Math.hypot(dx, dz);
+    if (distance >= CHARACTER_RADIUS * 2) return;
+    const x = distance ? dx / distance : 1,
+      z = distance ? dz / distance : 0;
+    const overlap = CHARACTER_RADIUS * 2 - distance;
+    a.x += x * overlap * share;
+    a.z += z * overlap * share;
+    b.x -= x * overlap * (1 - share);
+    b.z -= z * overlap * (1 - share);
+  };
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < others.length; i++)
+      for (let j = i + 1; j < others.length; j++)
+        separate(others[i]!, others[j]!, 0.5);
+    for (const other of others) separate(p, other, 1);
+    p = resolve(p, CHARACTER_RADIUS, obstacles);
+    for (let i = 0; i < others.length; i++)
+      others[i] = resolve(others[i]!, CHARACTER_RADIUS, obstacles);
+  }
+  return { player: p, residents: others };
+}

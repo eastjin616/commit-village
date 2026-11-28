@@ -39,7 +39,13 @@ import { coordinatesForTimeZone, sunTimes } from './world/sun';
 import { owlEvent } from './game/owl';
 import { clearOwlPerch, owlPerch } from './world/owl';
 import { createCharacters } from './game/characters';
-import { keyDirection, resolve } from './game/movement';
+import {
+  CHARACTER_RADIUS,
+  keyDirection,
+  resolve,
+  separateCharacters,
+  selectWanderTarget,
+} from './game/movement';
 import { createLabels, residentLabel } from './ui/labels';
 import { createHud } from './ui/hud';
 import { loadEvents } from './game/events-loader';
@@ -580,6 +586,15 @@ async function start(): Promise<void> {
     updatePlacementVisibility();
     updateGhost();
   }
+  function movementObstacles() {
+    return [
+      ...world.obstacles,
+      ...bridgeObstacles,
+      ...construction.decorations
+        .filter((item) => item.kind !== 'path')
+        .map((item) => ({ x: item.x, z: item.z, r: 0.5 })),
+    ];
+  }
   function updateGhost() {
     if (!placement || !ghost) return;
     ghost.position.set(point.x, 0.05, point.z);
@@ -737,7 +752,7 @@ async function start(): Promise<void> {
       const arrival = resolve(
         { x: site.x * 0.85, z: site.z * 0.85 },
         0.45,
-        world.obstacles,
+        movementObstacles(),
       );
       player.group.position.set(arrival.x, 0, arrival.z);
       target = null;
@@ -1181,6 +1196,7 @@ async function start(): Promise<void> {
         target = null;
       }
     }
+    const obstacles = movementObstacles();
     const moving = direction.lengthSq() > 0;
     if (moving) {
       if (clock.elapsedTime >= nextStep) {
@@ -1191,7 +1207,7 @@ async function start(): Promise<void> {
       player.group.position.addScaledVector(direction, 4.6 * dt);
       Object.assign(
         player.group.position,
-        resolve(player.group.position, 0.45, world.obstacles),
+        resolve(player.group.position, CHARACTER_RADIUS, obstacles),
       );
       faceTowards(player, direction.x, direction.z, dt);
     }
@@ -1208,6 +1224,10 @@ async function start(): Promise<void> {
         if (direction.length() > 0.4) {
           direction.normalize();
           v.group.position.addScaledVector(direction, v.speed * dt);
+          Object.assign(
+            v.group.position,
+            resolve(v.group.position, CHARACTER_RADIUS, obstacles),
+          );
           faceTowards(v, direction.x, direction.z, dt);
           animateWalk(v, true, dt, v.speed / 3);
         } else {
@@ -1225,13 +1245,27 @@ async function start(): Promise<void> {
       } else if (!v.target) {
         v.wait -= dt;
         if (v.wait <= 0) {
-          const a = Math.random() * Math.PI * 2,
-            r = 1 + Math.random() * 3.5;
-          v.target = new THREE.Vector3(
-            v.home[0] + Math.cos(a) * r,
-            0,
-            v.home[1] + Math.sin(a) * r,
+          const candidate = selectWanderTarget(
+            () => {
+              const a = Math.random() * Math.PI * 2;
+              const r = 1 + Math.random() * 3.5;
+              return {
+                x: v.home[0] + Math.cos(a) * r,
+                z: v.home[1] + Math.sin(a) * r,
+              };
+            },
+            obstacles,
+            residents
+              .filter((other) => other !== v)
+              .flatMap((other) =>
+                other.target
+                  ? [other.group.position, other.target]
+                  : [other.group.position],
+              ),
           );
+          if (candidate)
+            v.target = new THREE.Vector3(candidate.x, 0, candidate.z);
+          else v.wait = 1;
         }
         animateWalk(v, false, dt);
       } else {
@@ -1245,7 +1279,7 @@ async function start(): Promise<void> {
           direction.normalize();
           const before = p.clone();
           p.addScaledVector(direction, v.speed * dt);
-          Object.assign(p, resolve(p, 0.45, world.obstacles));
+          Object.assign(p, resolve(p, CHARACTER_RADIUS, obstacles));
           if (p.distanceTo(before) < v.speed * dt * 0.3) {
             v.target = null;
             v.wait = 1;
@@ -1255,6 +1289,15 @@ async function start(): Promise<void> {
         }
       }
     }
+    const separated = separateCharacters(
+      player.group.position,
+      residents.map((v) => v.group.position),
+      obstacles,
+    );
+    Object.assign(player.group.position, separated.player);
+    residents.forEach((v, index) =>
+      Object.assign(v.group.position, separated.residents[index]),
+    );
     if (!reduceMotion.matches) {
       const s = 1 + Math.sin(clock.elapsedTime * 1.2) * 0.012;
       world.foam.scale.set(s, 1, s);
