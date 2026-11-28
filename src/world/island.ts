@@ -621,7 +621,7 @@ export function createIsland(scene: THREE.Scene) {
       // 카메라를 향하는 스프라이트는 판 윗면과 겹쳐 윗줄이 가려진다. 판 앞면에 붙인다.
       const label = new THREE.Mesh(
         new THREE.PlaneGeometry(1.06, 0.53),
-        new THREE.MeshStandardMaterial({ map: texture, roughness: 0.9 }),
+        bend(new THREE.MeshStandardMaterial({ map: texture, roughness: 0.9 })),
       );
       label.position.set(0, 1.15, 0.065);
       sign.add(label);
