@@ -69,6 +69,52 @@ export function openSeaMap(options: Options): () => void {
   water.position.y = -0.8;
   scene.add(water);
   const positions = seaLayout(options.islands.length);
+  // 잔물결: 섬 둘레로 퍼지는 거품 고리와 바다 위를 천천히 흐르는 물결 무늬.
+  const foamMaterials: THREE.MeshBasicMaterial[] = [];
+  const foams: { mesh: THREE.Mesh; base: number; phase: number }[] = [];
+  positions.forEach((position, index) => {
+    const base = options.islands[index]?.size ?? 1;
+    for (let k = 0; k < 2; k++) {
+      const material = new THREE.MeshBasicMaterial({
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0.35,
+        depthWrite: false,
+      });
+      foamMaterials.push(material);
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(1, 1.08, 32),
+        material,
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(position.x, -0.78, position.y);
+      ring.scale.setScalar(base * 1.15);
+      scene.add(ring);
+      foams.push({ mesh: ring, base, phase: k / 2 });
+    }
+  });
+  const waveMaterial = new THREE.MeshBasicMaterial({
+    color: '#ffffff',
+    transparent: true,
+    opacity: 0.22,
+    depthWrite: false,
+  });
+  const waveGeometry = new THREE.PlaneGeometry(0.7, 0.07);
+  const waves: { mesh: THREE.Mesh; x: number; speed: number }[] = [];
+  let waveSeed = 7;
+  const nextRandom = () => {
+    waveSeed = (waveSeed * 1664525 + 1013904223) >>> 0;
+    return waveSeed / 4294967296;
+  };
+  for (let i = 0; i < 48; i++) {
+    const wave = new THREE.Mesh(waveGeometry, waveMaterial);
+    wave.rotation.x = -Math.PI / 2;
+    const x = (nextRandom() - 0.5) * 36;
+    wave.position.set(x, -0.79, (nextRandom() - 0.5) * 26);
+    wave.scale.x = 0.6 + nextRandom() * 0.9;
+    scene.add(wave);
+    waves.push({ mesh: wave, x, speed: 0.15 + nextRandom() * 0.2 });
+  }
   const groups: THREE.Group[] = [];
   const labelButtons: HTMLButtonElement[] = [];
   const brown = new THREE.MeshToonMaterial({ color: '#b48a62' });
@@ -302,6 +348,18 @@ export function openSeaMap(options: Options): () => void {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const project = new THREE.Vector3();
   function render(time: number) {
+    const seconds = time * 0.001;
+    foams.forEach(({ mesh, base, phase }) => {
+      const t = reduced.matches ? 0.4 : (seconds / 3.2 + phase) % 1;
+      mesh.scale.setScalar(base * (1.1 + t * 0.55));
+      (mesh.material as THREE.MeshBasicMaterial).opacity = 0.45 * (1 - t);
+    });
+    if (!reduced.matches)
+      waves.forEach((wave) => {
+        // 오른쪽으로 흐르다가 반대편에서 다시 나온다.
+        const x = ((wave.x + seconds * wave.speed + 18) % 36) - 18;
+        wave.mesh.position.x = x;
+      });
     groups.forEach((group, index) => {
       group.position.y = reduced.matches
         ? 0
