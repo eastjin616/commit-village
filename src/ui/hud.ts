@@ -2,12 +2,18 @@ import type { TimeMode, TimeOfDay } from '../world/timeOfDay';
 import { themes } from '../world/timeOfDay';
 import './style.css';
 export function createHud(onTime: () => void, island: string, sample: boolean) {
+  const suffix =
+    import.meta.env.VITE_WEB_DEMO === '1'
+      ? ' · 데모'
+      : sample
+        ? ' · 예시 데이터'
+        : '';
   const hud = document.createElement('div');
   hud.id = 'hud';
   hud.className = 'panel';
   const name = document.createElement('span');
   name.className = 'name';
-  name.textContent = island + (sample ? ' · 예시 데이터' : '');
+  name.textContent = island + suffix;
   const resource = document.createElement('span');
   resource.className = 'date';
   const clock = document.createElement('span');
@@ -48,7 +54,7 @@ export function createHud(onTime: () => void, island: string, sample: boolean) {
       hint.hidden = hidden;
     },
     setIsland(island: string) {
-      name.textContent = island + (sample ? ' · 예시 데이터' : '');
+      name.textContent = island + suffix;
     },
     setTime(time: TimeOfDay, mode: TimeMode, date: Date, night: boolean) {
       const shape = document.createElementNS(

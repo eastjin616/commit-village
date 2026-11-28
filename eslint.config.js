@@ -6,6 +6,7 @@ export default tseslint.config(
   {
     ignores: [
       'dist/**',
+      'dist-pages/**',
       'node_modules/**',
       'prototype/**',
       'design/**',

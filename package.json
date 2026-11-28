@@ -20,7 +20,8 @@
     "desktop": "electron-vite dev",
     "desktop:build": "electron-vite build",
     "postinstall": "install-electron",
-    "dist": "npm run desktop:build && electron-builder --mac dmg --arm64 && node scripts/check-desktop-package.mjs && rm -rf dist/mac-arm64"
+    "dist": "npm run desktop:build && electron-builder --mac dmg --arm64 && node scripts/check-desktop-package.mjs && rm -rf dist/mac-arm64",
+    "build:pages": "VITE_WEB_DEMO=1 vite build --base=/commit-village/ --outDir dist-pages && tsx scripts/demo-events.ts dist-pages/village-events.json"
   },
   "dependencies": {
     "three": "~0.160.1"

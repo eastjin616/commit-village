@@ -29,7 +29,7 @@ export function createLabels(camera: THREE.Camera) {
     }
   });
   const fixedSelector =
-    '#hud, #hint, #empty-island-card, #dialog, body > .btn, .build-panel, .build-guide, .decoration-menu, #prompt, #toast, .zoom-indicator';
+    '#hud, #hint, #demo-card, #empty-island-card, #dialog, body > .btn, .build-panel, .build-guide, .decoration-menu, #prompt, #toast, .zoom-indicator';
   let fixedElements: Element[] = [];
   let fixedRects: Rect[] = [];
   function measureFixedUi() {

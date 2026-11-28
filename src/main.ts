@@ -100,6 +100,39 @@ async function start(): Promise<void> {
     if (folder || !(await window.village.getRepos()).length)
       await onboarding(window.village, folder);
   }
+  if (import.meta.env.VITE_WEB_DEMO === '1') {
+    let dismissed = false;
+    try {
+      dismissed =
+        localStorage.getItem('commit-village-demo-card-dismissed') === '1';
+    } catch {
+      /* optional storage */
+    }
+    if (!dismissed) {
+      const card = document.createElement('div');
+      card.id = 'demo-card';
+      card.className = 'panel';
+      const link = document.createElement('a');
+      link.href = 'https://github.com/eastjin616/commit-village#설치';
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = '내 커밋으로 마을 만들기 → 설치 방법';
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.setAttribute('aria-label', '데모 안내 닫기');
+      close.textContent = '×';
+      close.onclick = () => {
+        card.remove();
+        try {
+          localStorage.setItem('commit-village-demo-card-dismissed', '1');
+        } catch {
+          /* optional storage */
+        }
+      };
+      card.append(link, close);
+      document.body.append(card);
+    }
+  }
   const loaded = await loadEvents();
   let allIslands = loaded.data.islands;
   let island =
@@ -261,6 +294,11 @@ async function start(): Promise<void> {
   let missingPlaza = false;
   let pendingMerges = startupRecent;
   const startupPlazaComplete = receive(construction, island.events);
+  const firstWebDemoVisit =
+    import.meta.env.VITE_WEB_DEMO === '1' &&
+    !savedAvatar &&
+    island.name === allIslands[0]?.name;
+  if (firstWebDemoVisit) construction.landmarks.plaza = { kind: 'complete' };
   if (demo && !zoomDemo && !bridgeDemo && !pickerDemo && !emptyDemo) {
     if (debugHash === '#build-place=bench')
       receiveEvents(
@@ -790,8 +828,12 @@ async function start(): Promise<void> {
       if (result.kind === 'started') onFestivalStart();
     }
   }
-  if (festivalDemo) {
-    festival = { endsAt: Date.now() + 60000, keyword: '로그인 정리' };
+  if (festivalDemo || firstWebDemoVisit) {
+    const merge = island.events.find((event) => event.tags.includes('merge'));
+    festival = {
+      endsAt: Date.now() + 60000,
+      keyword: merge?.keyword ?? '축제',
+    };
     residents.forEach((resident, index) => {
       const angle = (index * Math.PI * 2) / residents.length;
       resident.group.position.set(
