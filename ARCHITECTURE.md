@@ -72,6 +72,7 @@
 - `cv-bridges`: 버전 1 전역 쌍 장부. 키는 정렬된 두 섬 이름을 담은 JSON 배열 문자열이며 날짜 목록, 소문 생성 여부와 완료 시각을 저장한다. 손상되면 빈 장부를 사용한다. 등록 해제된 쌍도 보존한다. 활성 섬 쌍은 날짜 수 내림차순과 쌍 키 오름차순으로 정렬해 양쪽에 자리가 있을 때만 배정하며 각 섬의 채택 순서가 자리 번호다.
 - `commit-village-time-mode`: `auto`, `day`, `sunset`, `night` 중 선택한 하늘 모드. 기본은 `auto`이며 데모 해시에서는 저장하지 않는다.
 - `commit-village-sound`: 음소거와 마스터 볼륨 (`muted`, `volume`); 저장 실패 시 기본값을 사용한다.
+- `commit-village-zoom`: 카메라 거리 배율(0.6–1.8). 기본값은 1이며 데모 해시에서는 저장하지 않는다.
 - `cv-selected-island`: 선택한 섬 이름 문자열. 여러 섬일 때 선택을 저장한다.
 
 ## 보안과 패키징
@@ -93,6 +94,7 @@ Electron 창은 `contextIsolation: true`, `nodeIntegration: false`, `sandbox: tr
 | `import.meta.env.DEV` | 렌더러에서 디버그 해시 허용 여부에 사용되는 Vite 값 |
 | `#play` | 요약을 건너뜀 |
 | `#talk=momo` | 요약을 건너뛰고 모모 대화 열기 |
+| `#zoom=1.6` | 저장하지 않고 카메라 거리 배율을 1.6으로 고정 |
 | `#night` | 저장하지 않고 밤 테마로 고정 |
 | `#sky=HH:MM` | 저장하지 않고 해당 로컬 시각의 자동 하늘을 고정 |
 | `#owl-demo` | 저장하지 않고 밤과 부엉이를 표시 |

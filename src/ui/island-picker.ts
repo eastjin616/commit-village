@@ -118,15 +118,15 @@ export function createIslandPicker(
   button.addEventListener('click', () => setOpen(!open));
   button.addEventListener('keydown', (event) => {
     if (!open) return;
-    if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
+    if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.code)) {
       event.preventDefault();
-      active = movePickerIndex(active, islands.length, event.key);
+      active = movePickerIndex(active, islands.length, event.code);
       render();
       list.children[active]?.scrollIntoView({ block: 'nearest' });
-    } else if (event.key === 'Enter' || event.key === ' ') {
+    } else if (event.code === 'Enter' || event.code === 'Space') {
       event.preventDefault();
       choose(active);
-    } else if (event.key === 'Escape') {
+    } else if (event.code === 'Escape') {
       event.preventDefault();
       setOpen(false);
     }

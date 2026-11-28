@@ -1,6 +1,13 @@
 import * as THREE from 'three';
+import {
+  gameKey,
+  clampZoom,
+  zoomFromDelta,
+  wheelZoomDelta,
+} from './game/input';
 import { createSound } from './audio';
 import { createIsland } from './world/island';
+import { U as bendUniforms } from './world/bend';
 import { preloadModels } from './world/models';
 import { createThumbnails } from './world/thumbnails';
 import { createFestivalVisual } from './world/festival';
@@ -95,12 +102,14 @@ async function start(): Promise<void> {
     ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
       ? location.hash
       : '';
+  const zoomDemo = debugHash === '#zoom=1.6';
   const pickerDemo = debugHash === '#picker-demo';
   const bridgeDemo = debugHash === '#bridge-demo';
   const festivalDemo = debugHash === '#festival-demo';
   const skyDemo = /^#sky=(?:[01]\d|2[0-3]):[0-5]\d$/.test(debugHash);
   const owlDemo = debugHash === '#owl-demo';
   const demo =
+    zoomDemo ||
     skyDemo ||
     owlDemo ||
     debugHash === '#night' ||
@@ -188,7 +197,7 @@ async function start(): Promise<void> {
   let missingPlaza = false;
   let pendingMerges = startupRecent;
   const startupPlazaComplete = receive(construction, island.events);
-  if (demo && !bridgeDemo && !pickerDemo) {
+  if (demo && !zoomDemo && !bridgeDemo && !pickerDemo) {
     if (debugHash === '#build-place=bench')
       receiveEvents(
         construction,
@@ -227,6 +236,7 @@ async function start(): Promise<void> {
     now,
     [
       '#play',
+      ...(zoomDemo ? [debugHash] : []),
       '#talk=momo',
       '#night',
       '#owl-demo',
@@ -260,6 +270,48 @@ async function start(): Promise<void> {
     300,
   );
   const offset = new THREE.Vector3(0, 13, 15);
+  let zoom = 1;
+  try {
+    const saved = storage?.getItem('commit-village-zoom');
+    zoom = zoomDemo
+      ? 1.6
+      : saved === null || saved === undefined
+        ? 1
+        : clampZoom(Number(saved));
+  } catch {
+    /* optional storage */
+  }
+  let currentZoom = zoom;
+  function setZoom(value: number) {
+    if (zoomDemo) return;
+    zoom = clampZoom(value);
+    try {
+      storage?.setItem('commit-village-zoom', String(zoom));
+    } catch {
+      /* optional storage */
+    }
+  }
+  window.addEventListener(
+    'wheel',
+    (event) => {
+      event.preventDefault();
+      setZoom(
+        zoomFromDelta(
+          zoom,
+          wheelZoomDelta(
+            event.deltaY *
+              (event.deltaMode === 1
+                ? 16
+                : event.deltaMode === 2
+                  ? window.innerHeight
+                  : 1),
+            event.ctrlKey,
+          ),
+        ),
+      );
+    },
+    { passive: false },
+  );
   const hemi = new THREE.HemisphereLight(0xffffff, 0x9bd17a, 1.1);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffffff, 1.7);
@@ -941,7 +993,24 @@ async function start(): Promise<void> {
   }
   window.addEventListener('keydown', (event) => {
     if (picker.isOpen() || picker.contains(event.target)) return;
-    const key = event.key.toLowerCase();
+    if (
+      event.target instanceof HTMLElement &&
+      (event.target.matches('input, textarea, select') ||
+        event.target.isContentEditable)
+    )
+      return;
+    const key = gameKey(event);
+    if (!key) return;
+    if (['zoomIn', 'zoomOut', 'zoomReset'].includes(key)) {
+      event.preventDefault();
+      if (!event.repeat)
+        setZoom(
+          key === 'zoomReset'
+            ? 1
+            : zoomFromDelta(zoom, key === 'zoomIn' ? -120 : 120),
+        );
+      return;
+    }
     if (
       /^[1-9]$/.test(key) &&
       allIslands.length >= 2 &&
@@ -997,7 +1066,7 @@ async function start(): Promise<void> {
       interact();
     }
     if (key === 't' && !event.repeat) changeTime();
-    if (key === ' ' && !event.repeat && event.target === document.body) {
+    if (key === 'space' && !event.repeat && event.target === document.body) {
       if (dialog.isOpen()) dialog.advance();
       else if (!recap.isOpen()) {
         player.hop = 0.35;
@@ -1007,9 +1076,19 @@ async function start(): Promise<void> {
     }
   });
   window.addEventListener('keyup', (event) =>
-    keys.delete(event.key.toLowerCase()),
+    keys.delete(gameKey(event) ?? ''),
   );
   window.addEventListener('blur', () => keys.clear());
+  document.addEventListener('click', (event) => {
+    if (
+      event.detail > 0 &&
+      event.target instanceof Element &&
+      event.target.closest('button') &&
+      !picker.isOpen()
+    ) {
+      document.body.focus({ preventScroll: true });
+    }
+  });
   const ray = new THREE.Raycaster(),
     ndc = new THREE.Vector2(),
     plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -1133,7 +1212,7 @@ async function start(): Promise<void> {
     temp = new THREE.Vector3(),
     desired = new THREE.Vector3(),
     direction = new THREE.Vector3();
-  camera.position.copy(player.group.position).add(offset);
+  camera.position.copy(player.group.position).addScaledVector(offset, zoom);
   look.copy(player.group.position);
   let nextStep = 0;
   function tick(): void {
@@ -1305,7 +1384,17 @@ async function start(): Promise<void> {
         world.lighthouseBeam.rotation.y += dt * 0.9;
     }
     const k = 1 - Math.exp(-dt * 4.5);
-    camera.position.lerp(desired.copy(player.group.position).add(offset), k);
+    currentZoom += (zoom - currentZoom) * k;
+    const cameraDistanceChange = offset.length() * (currentZoom - 1);
+    bendUniforms.focus.value = 20 + cameraDistanceChange;
+    if (scene.fog instanceof THREE.Fog) {
+      scene.fog.near = 40 + cameraDistanceChange;
+      scene.fog.far = 90 + cameraDistanceChange;
+    }
+    camera.position.lerp(
+      desired.copy(player.group.position).addScaledVector(offset, currentZoom),
+      k,
+    );
     look.lerp(desired.copy(player.group.position).setY(1), k);
     camera.lookAt(look);
     camera.updateMatrixWorld();

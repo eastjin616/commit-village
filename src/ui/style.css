@@ -12,6 +12,9 @@ body {
   overflow: hidden;
   touch-action: none;
 }
+body:focus {
+  outline: none;
+}
 canvas {
   display: block;
   width: 100%;

@@ -188,6 +188,14 @@ app
     tray.setToolTip('커밋 마을');
     tray.on('click', openWindow);
     updateTray();
+    void window.webContents.setVisualZoomLevelLimits(1, 1);
+    Menu.setApplicationMenu(
+      Menu.buildFromTemplate([
+        { role: 'appMenu' },
+        { role: 'editMenu' },
+        { role: 'windowMenu' },
+      ]),
+    );
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     window.webContents.on('will-navigate', (event) => event.preventDefault());
     ipcMain.handle('events:get', (event) => {
