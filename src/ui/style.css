@@ -172,6 +172,9 @@ canvas {
   }
 }
 #hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   position: fixed;
   bottom: 16px;
   left: 16px;
@@ -932,4 +935,28 @@ body:has(#avatar-creator) #demo-card {
   .sea-map-close {
     margin-top: 8px;
   }
+}
+/* 조작 안내 접기·펼치기 */
+.hint-toggle {
+  flex: none;
+  pointer-events: auto;
+  border: 2px solid #2e2a26;
+  border-radius: 10px;
+  background: #f4ead9;
+  color: #2e2a26;
+  font: inherit;
+  font-size: 12px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.hint-toggle:focus-visible {
+  outline: 3px solid #3a6fd8;
+  outline-offset: 2px;
+}
+#hint.collapsed {
+  padding: 6px 8px;
+}
+#hint[hidden],
+.hint-text[hidden] {
+  display: none;
 }

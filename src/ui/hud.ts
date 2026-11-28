@@ -1,6 +1,7 @@
 import type { TimeMode, TimeOfDay } from '../world/timeOfDay';
 import { themes } from '../world/timeOfDay';
 import './style.css';
+const HINT_KEY = 'commit-village-hint-collapsed';
 export function createHud(onTime: () => void, island: string, sample: boolean) {
   const suffix =
     import.meta.env.VITE_WEB_DEMO === '1'
@@ -39,8 +40,45 @@ export function createHud(onTime: () => void, island: string, sample: boolean) {
   hint.id = 'hint';
   hint.className = 'panel';
   const hintText =
-    'WASD·방향키로 걷기 · 땅을 클릭해 이동 · E / 탭으로 대화 · 스페이스로 점프 · T로 시간 바꾸기 · 핀치/휠로 확대';
-  hint.textContent = hintText;
+    'WASD·방향키로 걷기 · 땅을 클릭해 이동 · E / 탭으로 대화 · 스페이스로 점프 · T로 시간 바꾸기 · 핀치/휠로 확대 · H로 접기';
+  const hintBody = document.createElement('span');
+  hintBody.className = 'hint-text';
+  hintBody.textContent = hintText;
+  // 조작 안내는 접어 둘 수 있고, 접은 상태를 기억한다.
+  const hintToggle = document.createElement('button');
+  hintToggle.type = 'button';
+  hintToggle.className = 'hint-toggle';
+  let collapsed = false;
+  try {
+    collapsed = localStorage.getItem(HINT_KEY) === '1';
+  } catch {
+    /* 저장소를 쓸 수 없으면 펼친 채로 둔다. */
+  }
+  const renderHint = () => {
+    hint.classList.toggle('collapsed', collapsed);
+    hintBody.hidden = collapsed;
+    hintToggle.textContent = collapsed ? '조작법 · H' : '접기';
+    hintToggle.setAttribute('aria-expanded', String(!collapsed));
+    hintToggle.setAttribute(
+      'aria-label',
+      collapsed ? '조작 안내 펼치기' : '조작 안내 접기',
+    );
+  };
+  const toggleHint = () => {
+    collapsed = !collapsed;
+    try {
+      localStorage.setItem(HINT_KEY, collapsed ? '1' : '0');
+    } catch {
+      /* 저장 실패는 무시한다. */
+    }
+    renderHint();
+  };
+  hintToggle.addEventListener('click', () => {
+    toggleHint();
+    hintToggle.blur();
+  });
+  hint.append(hintBody, hintToggle);
+  renderHint();
   document.body.append(hud, button, hint);
   return {
     setEmptyHint(text: string | null) {
@@ -48,8 +86,12 @@ export function createHud(onTime: () => void, island: string, sample: boolean) {
       emptyHint.hidden = text === null;
     },
     setIslandShortcutVisible(visible: boolean) {
-      hint.textContent = hintText + (visible ? ' · 1~9 섬 이동' : '');
+      hintBody.textContent = hintText.replace(
+        ' · H로 접기',
+        (visible ? ' · 1~9 섬 이동' : '') + ' · H로 접기',
+      );
     },
+    toggleHint,
     setHintHidden(hidden: boolean) {
       hint.hidden = hidden;
     },

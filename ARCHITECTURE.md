@@ -89,6 +89,7 @@
 - `commit-village-time-mode`: `auto`, `day`, `sunset`, `night` 중 선택한 하늘 모드. 기본은 `auto`이며 데모 해시에서는 저장하지 않는다.
 - `commit-village-sound`: 음소거와 마스터 볼륨 (`muted`, `volume`); 저장 실패 시 기본값을 사용한다.
 - `commit-village-empty-hint-seen`: 빈 섬 안내 카드를 닫았는지 저장한다. `#empty-island`에서는 저장하지 않는다.
+- `commit-village-hint-collapsed`: 화면 아래 조작 안내를 접었는지(`1`) 저장한다.
 - `commit-village-zoom`: 카메라 거리 배율(0.6–1.8). 기본값은 1이며 데모 해시에서는 저장하지 않는다.
 - `cv-selected-island`: 선택한 섬 이름 문자열. 여러 섬일 때 선택을 저장한다.
 
