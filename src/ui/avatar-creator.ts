@@ -80,12 +80,15 @@ export function openAvatarCreator(
     light.position.set(3, 5, 5);
     scene.add(light);
     const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
-    camera.position.set(3, 2.5, 4);
+    camera.position.set(2.1, 1.9, 2.8);
     camera.lookAt(0, 0.9, 0);
     const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(280, 280);
-    preview.append(renderer.domElement);
+    const previewHint = document.createElement('p');
+    previewHint.className = 'avatar-preview-hint';
+    previewHint.textContent = '드래그해서 돌려보기';
+    preview.append(renderer.domElement, previewHint);
     const mesh = (
       geo: THREE.BufferGeometry,
       mat: THREE.Material | THREE.Material[],
@@ -107,9 +110,43 @@ export function openAvatarCreator(
       () => reduced.matches,
     );
     const person = characters.human(avatar);
+    const front = previewFrontAngle(camera.position.x, camera.position.z);
+    person.group.rotation.y = front;
     let frame = 0;
+    let spin = 0;
+    let dragging: { id: number; x: number } | null = null;
+    const canvas = renderer.domElement;
+    canvas.classList.add('avatar-canvas');
+    canvas.title = '드래그해서 돌려보기 · 더블클릭하면 정면';
+    canvas.addEventListener('pointerdown', (event) => {
+      dragging = { id: event.pointerId, x: event.clientX };
+      spin = 0;
+      canvas.setPointerCapture(event.pointerId);
+      canvas.classList.add('dragging');
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging || dragging.id !== event.pointerId) return;
+      const dx = event.clientX - dragging.x;
+      dragging.x = event.clientX;
+      person.group.rotation.y = dragRotation(person.group.rotation.y, dx);
+      spin = reduced.matches ? 0 : dx * DRAG_SPEED;
+    });
+    const release = (event: PointerEvent) => {
+      if (!dragging || dragging.id !== event.pointerId) return;
+      dragging = null;
+      canvas.classList.remove('dragging');
+    };
+    canvas.addEventListener('pointerup', release);
+    canvas.addEventListener('pointercancel', release);
+    canvas.addEventListener('dblclick', () => {
+      spin = 0;
+      person.group.rotation.y = front;
+    });
     function render() {
-      if (!reduced.matches) person.group.rotation.y += 0.005;
+      if (!dragging && spin !== 0) {
+        person.group.rotation.y += spin;
+        spin = decaySpin(spin);
+      }
       renderer.render(scene, camera);
       frame = requestAnimationFrame(render);
     }
@@ -244,4 +281,19 @@ export function openAvatarCreator(
     refresh();
     confirm.focus();
   });
+}
+
+export const DRAG_SPEED = 0.012;
+/** 미리보기 캐릭터가 카메라 정면을 보는 y 회전값. */
+export function previewFrontAngle(cameraX: number, cameraZ: number): number {
+  return Math.atan2(cameraX, cameraZ);
+}
+/** 가로로 끈 픽셀만큼 캐릭터를 돌린다. 오른쪽으로 끌면 오른쪽으로 돈다. */
+export function dragRotation(current: number, dx: number): number {
+  return current + dx * DRAG_SPEED;
+}
+/** 손을 놓은 뒤 남은 회전을 서서히 줄인다. */
+export function decaySpin(spin: number): number {
+  const next = spin * 0.92;
+  return Math.abs(next) < 0.0005 ? 0 : next;
 }

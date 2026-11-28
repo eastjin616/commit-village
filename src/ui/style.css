@@ -702,6 +702,16 @@ button,
 .avatar-preview canvas {
   width: min(100%, 280px);
   height: auto;
+  cursor: grab;
+  touch-action: none;
+}
+.avatar-preview canvas.dragging {
+  cursor: grabbing;
+}
+.avatar-preview-hint {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: #6b625a;
 }
 .avatar-rows {
   display: grid;
