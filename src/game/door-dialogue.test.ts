@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { updateBedtime, updateDoorPhase } from './bedtime';
+import { doorFacingTarget, updateBedtime, updateDoorPhase } from './bedtime';
 import {
   dialogue,
   festivalDialogue,
@@ -28,10 +28,24 @@ describe('door response', () => {
     expect(updateDoorPhase('walkingOut', 0.8, false, false)).toBe('yawning');
     expect(updateDoorPhase('yawning', 1, false, false)).toBe('talking');
     expect(updateDoorPhase('talking', 0, true, false)).toBe('farewell');
-    expect(updateDoorPhase('farewell', 0.35, true, false)).toBe('walkingHome');
+    expect(updateDoorPhase('farewell', 0.35, true, false)).toBe('turningHome');
+    expect(updateDoorPhase('turningHome', 0.19, true, false)).toBe('turningHome');
+    expect(updateDoorPhase('turningHome', 0.2, true, false)).toBe('walkingHome');
     expect(updateDoorPhase('walkingHome', 0.8, true, false)).toBe('done');
     expect(updateDoorPhase('opening', 0, false, true)).toBe('talking');
     expect(updateDoorPhase('talking', 0, true, true)).toBe('done');
+  });
+  it.each([
+    ['opening', 'front'],
+    ['walkingOut', 'front'],
+    ['yawning', 'player'],
+    ['talking', 'player'],
+    ['farewell', 'player'],
+    ['turningHome', 'door'],
+    ['walkingHome', 'door'],
+    ['done', 'door'],
+  ] as const)('faces the %2$s during %1$s', (phase, expected) => {
+    expect(doorFacingTarget(phase)).toBe(expected);
   });
   it('yields to dawn and festivals', () => {
     expect(updateBedtime('answeringDoor', 'chatty', true, false, 100)).toBe(

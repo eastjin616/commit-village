@@ -49,6 +49,7 @@ import {
   initialBedtime,
   updateBedtime,
   doorAnswerPoint,
+  doorFacingTarget,
   updateDoorPhase,
   type DoorPhase,
   homeRoute,
@@ -1513,7 +1514,7 @@ async function start(): Promise<void> {
           doorSequence = null;
           talkingAtDoor = false;
         } else {
-          const elapsed = (performance.now() - sequence.startedAt) / 1000;
+          let elapsed = (performance.now() - sequence.startedAt) / 1000;
           const tooFar = sequence.front.distanceTo(player.group.position) > 2.8;
           const closed = (sequence.opened && !dialog.isOpen()) || tooFar;
           if (tooFar && !sequence.opened) {
@@ -1529,6 +1530,7 @@ async function start(): Promise<void> {
           if (next !== sequence.phase) {
             sequence.phase = next;
             sequence.startedAt = performance.now();
+            elapsed = 0;
             if (next === 'yawning') v.group.position.copy(sequence.front);
           }
           const front = sequence.front;
@@ -1560,14 +1562,24 @@ async function start(): Promise<void> {
             sequence.phase === 'walkingOut' || sequence.phase === 'walkingHome',
             dt,
           );
-          faceTowards(
-            v,
-            player.group.position.x - v.group.position.x,
-            player.group.position.z - v.group.position.z,
-            sequence.phase === 'yawning' || sequence.phase === 'talking'
-              ? 1
-              : dt,
-          );
+          const facing = doorFacingTarget(sequence.phase);
+          const facingPoint =
+            facing === 'front'
+              ? front
+              : facing === 'door'
+                ? home.door
+                : player.group.position;
+          const dx = facingPoint.x - v.group.position.x;
+          const dz = facingPoint.z - v.group.position.z;
+          if (dx * dx + dz * dz > 0.000001)
+            faceTowards(
+              v,
+              dx,
+              dz,
+              sequence.phase === 'yawning' || sequence.phase === 'talking'
+                ? 1
+                : dt,
+            );
           sleepLabel.hidden = sequence.phase !== 'yawning';
           if (sequence.phase === 'yawning') {
             const wave = Math.sin(Math.PI * Math.min(1, elapsed));

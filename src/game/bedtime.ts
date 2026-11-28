@@ -151,8 +151,25 @@ export type DoorPhase =
   | 'yawning'
   | 'talking'
   | 'farewell'
+  | 'turningHome'
   | 'walkingHome'
   | 'done';
+export function doorFacingTarget(phase: DoorPhase): 'front' | 'player' | 'door' {
+  switch (phase) {
+    case 'opening':
+    case 'walkingOut':
+      return 'front';
+    case 'yawning':
+    case 'talking':
+    case 'farewell':
+      return 'player';
+    case 'turningHome':
+    case 'walkingHome':
+    case 'done':
+      return 'door';
+  }
+}
+
 export function updateDoorPhase(
   phase: DoorPhase,
   elapsed: number,
@@ -164,7 +181,8 @@ export function updateDoorPhase(
   if (phase === 'walkingOut' && elapsed >= 0.8) return 'yawning';
   if (phase === 'yawning' && elapsed >= 1) return 'talking';
   if (phase === 'talking' && closed) return reduced ? 'done' : 'farewell';
-  if (phase === 'farewell' && elapsed >= 0.35) return 'walkingHome';
+  if (phase === 'farewell' && elapsed >= 0.35) return 'turningHome';
+  if (phase === 'turningHome' && elapsed >= 0.2) return 'walkingHome';
   if (phase === 'walkingHome' && elapsed >= 0.8) return 'done';
   return phase;
 }
