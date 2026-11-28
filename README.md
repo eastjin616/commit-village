@@ -93,6 +93,10 @@ Apple Silicon Mac에서 `npm run dist`를 실행하면 `dist/`에 DMG가 생성�
 
 환경 모델: [KayKit Medieval Hexagon Pack 1.0](https://github.com/KayKit-Game-Assets/KayKit-Medieval-Hexagon-Pack-1.0), KayKit by Kay Lousberg, CC0.
 
+## 라이선스
+
+코드는 [MIT](LICENSE). 환경 모델은 위 크레딧의 CC0 라이선스를 따른다.
+
 ## 버전 확인
 
 macOS 메뉴의 커밋 마을 정보 또는 트레이 메뉴에서 앱 버전과 빌드 날짜를 확인할 수 있다.
