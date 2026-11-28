@@ -133,6 +133,24 @@ async function start(): Promise<void> {
       };
       card.append(link, close);
       document.body.append(card);
+      // 조작 안내(#hint)가 좁은 창에서 여러 줄로 늘어나도 카드가 그 위로 떠 있게 한다.
+      const hintObserver = new ResizeObserver(() => placeAboveHint());
+      let observedHint: HTMLElement | null = null;
+      function placeAboveHint() {
+        const hint = document.getElementById('hint');
+        if (hint && hint !== observedHint) {
+          observedHint = hint;
+          hintObserver.observe(hint);
+        }
+        const visible = hint && getComputedStyle(hint).display !== 'none';
+        card.style.bottom = `${visible ? window.innerHeight - hint.getBoundingClientRect().top + 14 : 16}px`;
+      }
+      // HUD(#hint)는 데이터를 읽은 뒤 만들어지므로 생길 때까지 지켜본다.
+      new MutationObserver(placeAboveHint).observe(document.body, {
+        childList: true,
+      });
+      window.addEventListener('resize', placeAboveHint);
+      placeAboveHint();
     }
   }
   const loaded = await loadEvents();

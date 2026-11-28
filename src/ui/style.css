@@ -175,6 +175,9 @@ canvas {
   position: fixed;
   bottom: 16px;
   left: 16px;
+  /* 오른쪽 아래 줌 배율 표시와 겹치지 않게 폭을 제한한다. */
+  max-width: calc(100vw - 180px);
+  box-sizing: border-box;
   padding: 8px 12px;
   font-size: 13px;
   pointer-events: none;
