@@ -1311,6 +1311,16 @@ async function start(): Promise<void> {
       interact();
     }
     if (key === 't' && !event.repeat) changeTime();
+    if (
+      key === 'enter' &&
+      !event.repeat &&
+      dialog.isOpen() &&
+      event.target === document.body
+    ) {
+      event.preventDefault();
+      dialog.advance();
+      return;
+    }
     if (key === 'space' && !event.repeat && event.target === document.body) {
       if (dialog.isOpen()) dialog.advance();
       else if (!recap.isOpen()) {

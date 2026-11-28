@@ -67,7 +67,7 @@ export function createDialog(
       box.append(source);
     }
     const next = document.createElement('small');
-    next.textContent = 'E · 스페이스 · 탭으로 다음';
+    next.textContent = 'E · 엔터 · 스페이스 · 탭으로 다음';
     box.append(next);
   }
   function close() {
