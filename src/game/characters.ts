@@ -234,6 +234,49 @@ export function createCharacters(
     };
   }
 
+  function owl() {
+    const group = new THREE.Group();
+    scene.add(group);
+    const head = new THREE.Group();
+    group.add(head);
+    const body = part(sph(0.55), '#94674E', 0, 0.55, 0, head);
+    body.scale.set(1, 1.1, 0.8);
+    const belly = part(sph(0.37), '#F4E5C9', 0, 0.38, 0.32, head, 0);
+    belly.scale.set(1, 0.8, 0.35);
+    for (const side of [-1, 1]) {
+      const ear = part(
+        new THREE.ConeGeometry(0.13, 0.28, 10),
+        '#94674E',
+        side * 0.37,
+        1.04,
+        0,
+        head,
+      );
+      ear.rotation.z = -side * 0.3;
+      const eye = part(sph(0.22), '#F4E5C9', side * 0.23, 0.74, 0.37, head);
+      eye.scale.z = 0.45;
+      const pupil = part(
+        sph(0.09),
+        '#2E2A26',
+        side * 0.23,
+        0.74,
+        0.48,
+        head,
+        0,
+      );
+      pupil.scale.z = 0.6;
+    }
+    const beak = part(
+      new THREE.ConeGeometry(0.09, 0.18, 4),
+      '#D69B51',
+      0,
+      0.58,
+      0.5,
+      head,
+    );
+    beak.rotation.z = Math.PI;
+    return { group, head };
+  }
   type Critter = ReturnType<typeof critter>;
   function animateWalk(
     c: Critter,
@@ -279,5 +322,5 @@ export function createCharacters(
     c.group.rotation.y += diff * Math.min(1, dt * 12);
   }
 
-  return { critter, animateWalk, faceTowards };
+  return { critter, owl, animateWalk, faceTowards };
 }

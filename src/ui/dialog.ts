@@ -33,6 +33,7 @@ export function createDialog(
   let currentIsland = island;
   let items: VillageEvent[] = [];
   let index = 0;
+  let owlLines: string[] = [];
   let name = '';
   let personality: Personality = 'chatty';
   let idle = 0;
@@ -43,16 +44,18 @@ export function createDialog(
     title.textContent = name;
     const text = document.createElement('p');
     const event = items[index];
-    text.textContent = special
-      ? festivalDialogue(personality, special)
-      : event
-        ? dialogue(personality, event)
-        : idle
-          ? idleDialogue(personality, idle)
-          : '아직 못 들었어. 새로운 소식이 오면 알려줄게.';
+    text.textContent = owlLines.length
+      ? (owlLines[index] ?? '')
+      : special
+        ? festivalDialogue(personality, special)
+        : event
+          ? dialogue(personality, event)
+          : idle
+            ? idleDialogue(personality, idle)
+            : '아직 못 들었어. 새로운 소식이 오면 알려줄게.';
     box.append(title, text);
     onSpeak(personality, text.textContent.length);
-    if (event && !special) {
+    if (event && !special && !owlLines.length) {
       onRead(event.id);
       const source = document.createElement('div');
       source.className = 'source';
@@ -67,7 +70,10 @@ export function createDialog(
     box.hidden = true;
   }
   function advance() {
-    if (!special && index + 1 < items.length) {
+    if (owlLines.length && index + 1 < owlLines.length) {
+      index++;
+      show();
+    } else if (!owlLines.length && !special && index + 1 < items.length) {
       index++;
       show();
     } else close();
@@ -81,11 +87,26 @@ export function createDialog(
       idleDays: number,
       kind: typeof special = null,
     ) {
+      owlLines = [];
       name = who;
       personality = voice;
       items = rumors;
       idle = idleDays;
       special = kind;
+      index = 0;
+      box.hidden = false;
+      show();
+    },
+    openOwl(keyword: string) {
+      name = '부엉';
+      personality = 'lazy';
+      items = [];
+      special = null;
+      owlLines = [
+        '또 밤샜어?',
+        `‘${safeText(keyword).slice(0, 30)}’ 이야기 들었어.`,
+        '나도 밤이 좋아. 그래도 자야 해',
+      ];
       index = 0;
       box.hidden = false;
       show();

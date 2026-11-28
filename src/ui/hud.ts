@@ -1,4 +1,4 @@
-import type { TimeOfDay } from '../world/timeOfDay';
+import type { TimeMode, TimeOfDay } from '../world/timeOfDay';
 import { themes } from '../world/timeOfDay';
 import './style.css';
 export function createHud(onTime: () => void, island: string, sample: boolean) {
@@ -12,6 +12,14 @@ export function createHud(onTime: () => void, island: string, sample: boolean) {
   resource.className = 'date';
   const clock = document.createElement('span');
   clock.className = 'date';
+  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  icon.setAttribute('viewBox', '0 0 24 24');
+  icon.setAttribute('width', '20');
+  icon.setAttribute('height', '20');
+  icon.setAttribute('aria-hidden', 'true');
+  clock.append(icon);
+  const clockText = document.createElement('span');
+  clock.append(clockText);
   hud.append(name, clock, resource);
   const button = document.createElement('button');
   button.className = 'btn';
@@ -35,8 +43,31 @@ export function createHud(onTime: () => void, island: string, sample: boolean) {
     setIsland(island: string) {
       name.textContent = island + (sample ? ' · 예시 데이터' : '');
     },
-    setTime(time: TimeOfDay) {
-      clock.textContent = themes[time].label;
+    setTime(time: TimeOfDay, mode: TimeMode, date: Date, night: boolean) {
+      const shape = document.createElementNS(
+        'http://www.w3.org/2000/svg',
+        'path',
+      );
+      shape.setAttribute(
+        'd',
+        night
+          ? 'M19 15A8 8 0 0 1 9 4a8 8 0 1 0 10 11Z'
+          : 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z',
+      );
+      shape.setAttribute('fill', night ? '#AFC2FF' : '#F3C66D');
+      shape.setAttribute('stroke', '#2E2A26');
+      shape.setAttribute('stroke-width', '2');
+      icon.replaceChildren(shape);
+      const formatted = new Intl.DateTimeFormat(undefined, {
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).format(date);
+      clockText.textContent =
+        mode === 'auto'
+          ? `${themes[time].label} · ${formatted}`
+          : `${themes[time].label} (고정)`;
+      button.textContent = `시간 · ${mode === 'auto' ? '자동' : themes[mode].label + ' 고정'}`;
     },
     setResources(wood: number, stone: number, books: number) {
       resource.textContent = `목재 ${wood} · 돌 ${stone} · 책 ${books}`;

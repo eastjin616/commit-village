@@ -26,7 +26,18 @@ import {
 } from './game/bridges/bridges';
 import { recentEvents } from './game/recap';
 import { placementVisibility } from './ui/placement';
-import { nextTime, themes, type TimeOfDay } from './world/timeOfDay';
+import {
+  blendColor,
+  blendNumber,
+  nextMode,
+  skyAt,
+  themes,
+  type TimeMode,
+  type TimeOfDay,
+} from './world/timeOfDay';
+import { coordinatesForTimeZone, sunTimes } from './world/sun';
+import { owlEvent } from './game/owl';
+import { clearOwlPerch, owlPerch } from './world/owl';
 import { createCharacters } from './game/characters';
 import { keyDirection, resolve } from './game/movement';
 import { createLabels, residentLabel } from './ui/labels';
@@ -81,7 +92,12 @@ async function start(): Promise<void> {
   const pickerDemo = debugHash === '#picker-demo';
   const bridgeDemo = debugHash === '#bridge-demo';
   const festivalDemo = debugHash === '#festival-demo';
+  const skyDemo = /^#sky=(?:[01]\d|2[0-3]):[0-5]\d$/.test(debugHash);
+  const owlDemo = debugHash === '#owl-demo';
   const demo =
+    skyDemo ||
+    owlDemo ||
+    debugHash === '#night' ||
     bridgeDemo ||
     pickerDemo ||
     festivalDemo ||
@@ -207,6 +223,8 @@ async function start(): Promise<void> {
       '#play',
       '#talk=momo',
       '#night',
+      '#owl-demo',
+      ...(skyDemo ? [debugHash] : []),
       '#build',
       '#build-decor',
       '#build-demo',
@@ -259,7 +277,7 @@ async function start(): Promise<void> {
     scene,
     () => reduceMotion.matches,
   );
-  const { critter, animateWalk, faceTowards } = createCharacters(
+  const { critter, owl, animateWalk, faceTowards } = createCharacters(
     scene,
     world.mesh,
     world.B,
@@ -307,6 +325,12 @@ async function start(): Promise<void> {
       wait: 1 + Math.random() * 2,
     };
   });
+  const owlModel = owl();
+  owlModel.group.position.set(owlPerch.x, 0.44, owlPerch.z);
+  owlModel.group.visible = false;
+  const owlLabel = labels.create('부엉');
+  owlLabel.hidden = true;
+  let owlKeyword = '';
   const places = world.places.map((place) => ({
     ...place,
     label: labels.create(place.text, true),
@@ -349,7 +373,16 @@ async function start(): Promise<void> {
     });
   }
   refreshBridges();
-  let time: TimeOfDay = debugHash === '#night' ? 'night' : 'day';
+  let time: TimeOfDay = 'day';
+  const savedMode = storage?.getItem('commit-village-time-mode');
+  let mode: TimeMode =
+    debugHash === '#night' || owlDemo
+      ? 'night'
+      : skyDemo
+        ? 'auto'
+        : savedMode === 'day' || savedMode === 'sunset' || savedMode === 'night'
+          ? savedMode
+          : 'auto';
   const hud = createHud(() => changeTime(), island.name, loaded.sample);
   const bonus = () =>
     progress.caughtBugs.filter((id) => id.startsWith(`${island.name}:`)).length;
@@ -368,6 +401,7 @@ async function start(): Promise<void> {
     new Date().toISOString(),
   );
   let talking: (typeof residents)[number] | null = null;
+  let talkingOwl = false;
   const dialog = createDialog(
     island.name,
     (id) => {
@@ -596,6 +630,8 @@ async function start(): Promise<void> {
   soundButton.onclick = toggleSound;
   document.getElementById('hud')?.append(soundButton);
   updateSoundButton();
+  if (clearOwlPerch(construction, [...world.obstacles, ...bridgeObstacles]))
+    persistConstruction();
   refreshConstruction();
   if (debugHash === '#build' || debugHash === '#build-demo') panel.open();
   if (debugHash === '#build-decor') panel.open('decorations');
@@ -612,6 +648,7 @@ async function start(): Promise<void> {
     hud.setIsland(island.name);
     dialog.setIsland(island.name);
     construction = loadConstruction(storage, island.name, []);
+    clearOwlPerch(construction, [...world.obstacles, ...bridgeObstacles]);
     const pendingIds = new Set(pendingMerges.map((event) => event.id));
     const plazaComplete = receive(construction, island.events);
     processFestival(
@@ -652,6 +689,7 @@ async function start(): Promise<void> {
   function switchIsland(next: typeof island) {
     if (!demo) localStorage.setItem('cv-selected-island', next.name);
     applyIsland(next);
+    applyTime();
     refreshSelect();
   }
   function refreshSelect() {
@@ -669,6 +707,7 @@ async function start(): Promise<void> {
     const next = allIslands.find((item) => item.name === island.name);
     if (next) applyIsland(next);
     else if (allIslands[0]) applyIsland(allIslands[0]);
+    applyTime();
     refreshSelect();
     if (!festival) {
       showToast('방금 커밋이 들어왔어!');
@@ -717,6 +756,15 @@ async function start(): Promise<void> {
       useBridge(nearBridge.name);
       return;
     }
+    if (
+      owlModel.group.visible &&
+      owlModel.group.position.distanceTo(player.group.position) < 2.2
+    ) {
+      talking = null;
+      talkingOwl = true;
+      dialog.openOwl(owlKeyword);
+      return;
+    }
     const nearResident = residents.find(
       (v) => v.group.position.distanceTo(player.group.position) < 2.2,
     );
@@ -751,8 +799,42 @@ async function start(): Promise<void> {
     }
   }
   prompt.addEventListener('click', interact);
-  function applyTime(): void {
-    const t = themes[time];
+  type VisualTheme = {
+    sky: string;
+    fog: string;
+    sea: string;
+    hemiSky: string;
+    hemiGround: string;
+    hemiI: number;
+    sun: string;
+    sunI: number;
+  };
+  let currentTheme: VisualTheme = { ...themes.day };
+  let targetTheme: VisualTheme = currentTheme;
+  let transitionFrom: VisualTheme = currentTheme;
+  let transitionStarted = performance.now();
+  const colorKeys = [
+    'sky',
+    'fog',
+    'sea',
+    'hemiSky',
+    'hemiGround',
+    'sun',
+  ] as const;
+  const numberKeys = ['hemiI', 'sunI'] as const;
+  function mixTheme(
+    a: VisualTheme,
+    b: VisualTheme,
+    ratio: number,
+  ): VisualTheme {
+    const result = { ...a };
+    for (const key of colorKeys)
+      result[key] = blendColor(a[key], b[key], ratio);
+    for (const key of numberKeys)
+      result[key] = blendNumber(a[key], b[key], ratio);
+    return result;
+  }
+  function renderTheme(t: VisualTheme) {
     scene.background = new THREE.Color(t.sky);
     scene.fog = new THREE.Fog(t.fog, 40, 90);
     world.waterMat.color.set(t.sea);
@@ -761,18 +843,77 @@ async function start(): Promise<void> {
     hemi.intensity = t.hemiI;
     sun.color.set(t.sun);
     sun.intensity = t.sunI;
-    world.windows.forEach((w) => w.color.set(t.night ? '#FFD36B' : '#6B86B8'));
+  }
+  function applyTime(): void {
+    const now = new Date();
+    const effective = new Date(now);
+    if (skyDemo) {
+      const [hour, minute] = debugHash.slice(5).split(':').map(Number);
+      effective.setHours(hour ?? 0, minute ?? 0, 0, 0);
+    }
+    const coords = coordinatesForTimeZone(
+      Intl.DateTimeFormat().resolvedOptions().timeZone,
+      -now.getTimezoneOffset(),
+    );
+    const solar = sunTimes(effective, coords.latitude, coords.longitude);
+    let phase: TimeOfDay = mode === 'auto' ? 'day' : mode;
+    let dark = mode === 'night';
+    let target: VisualTheme = themes[phase];
+    if (mode === 'auto' && solar) {
+      const sky = skyAt(effective, solar.sunrise, solar.sunset);
+      phase = sky.phase;
+      dark = sky.night;
+      target = mixTheme(
+        themes[sky.blend.from],
+        themes[sky.blend.to],
+        sky.blend.ratio,
+      );
+    } else if (mode === 'auto' && !solar) {
+      const start = Date.UTC(effective.getFullYear(), 0, 1);
+      const day =
+        (Date.UTC(
+          effective.getFullYear(),
+          effective.getMonth(),
+          effective.getDate(),
+        ) -
+          start) /
+        86400000;
+      const summer =
+        coords.latitude * Math.sin(((day - 80) * 2 * Math.PI) / 365.2422) >= 0;
+      phase = summer ? 'day' : 'night';
+      dark = !summer;
+      target = themes[phase];
+    }
+    time = dark ? 'night' : phase === 'night' ? 'dawn' : phase;
+    transitionFrom = currentTheme;
+    targetTheme = target;
+    transitionStarted = performance.now();
+    world.windows.forEach((w) => w.color.set(dark ? '#FFD36B' : '#6B86B8'));
     world.lighthouseBeam.visible =
-      t.night && construction.landmarks.lighthouse.kind === 'complete';
-    world.lighthouseLamp.color.set(t.night ? '#FFF1A8' : '#FFE38A');
-    hud.setTime(time);
-    sound.setTime(time);
+      dark && construction.landmarks.lighthouse.kind === 'complete';
+    world.lighthouseLamp.color.set(dark ? '#FFF1A8' : '#FFE38A');
+    hud.setTime(phase, mode, effective, dark);
+    sound.setTime(dark ? 'night' : phase === 'dawn' ? 'sunset' : phase);
+    const event = owlEvent(island.events, now, dark || phase === 'dawn');
+    owlModel.group.visible = owlDemo || !!event;
+    owlLabel.hidden = !owlModel.group.visible;
+    owlKeyword = event?.keyword ?? '새벽 커밋';
   }
   function changeTime(): void {
-    time = nextTime(time);
+    if (debugHash === '#night' || skyDemo || owlDemo) return;
+    mode = nextMode(mode);
+    try {
+      if (!demo) storage?.setItem('commit-village-time-mode', mode);
+    } catch {
+      /* optional storage */
+    }
     applyTime();
   }
   applyTime();
+  window.setInterval(applyTime, 30000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) applyTime();
+  });
   const keys = new Set<string>();
   window.addEventListener('focusin', (event) => {
     if (picker.contains(event.target)) keys.clear();
@@ -991,6 +1132,22 @@ async function start(): Promise<void> {
       festival = null;
       onFestivalEnd();
     }
+    currentTheme = mixTheme(
+      transitionFrom,
+      targetTheme,
+      Math.min(
+        1,
+        (performance.now() - transitionStarted) /
+          (reduceMotion.matches ? 1 : 1500),
+      ),
+    );
+    renderTheme(currentTheme);
+    if (owlModel.group.visible) {
+      owlModel.head.rotation.z = reduceMotion.matches
+        ? 0
+        : Math.sin(clock.elapsedTime * 0.7) * 0.1;
+      labels.update(owlLabel, temp.copy(owlModel.group.position).setY(1.95));
+    }
     festivalVisual.update(clock.elapsedTime, time === 'night');
     const input =
       recap.isOpen() || panel.isOpen() || placement
@@ -1002,6 +1159,15 @@ async function start(): Promise<void> {
     ) {
       dialog.close();
       talking = null;
+    }
+    if (
+      talkingOwl &&
+      (!dialog.isOpen() ||
+        !owlModel.group.visible ||
+        owlModel.group.position.distanceTo(player.group.position) > 2.8)
+    ) {
+      if (dialog.isOpen()) dialog.close();
+      talkingOwl = false;
     }
     direction.set(input.x, 0, input.z);
     if (!direction.lengthSq() && target) {
@@ -1129,16 +1295,21 @@ async function start(): Promise<void> {
     const nearBridge = bridgeLabels.find(
       (entry) => entry.pos.distanceTo(player.group.position) < 3,
     );
+    const nearOwl =
+      owlModel.group.visible &&
+      owlModel.group.position.distanceTo(player.group.position) < 2.2;
     prompt.hidden =
       !!placement ||
       recap.isOpen() ||
       dialog.isOpen() ||
-      (!nearby && !nearBug && !nearBridge);
+      (!nearby && !nearBug && !nearBridge && !nearOwl);
     prompt.textContent = nearBridge
       ? '다리 살펴보기 · E / 탭'
-      : nearby
-        ? `${nearby.name}와 이야기하기 · E / 탭`
-        : '벌레 잡기 · E / 탭';
+      : nearOwl
+        ? '부엉과 이야기하기 · E / 탭'
+        : nearby
+          ? `${nearby.name}와 이야기하기 · E / 탭`
+          : '벌레 잡기 · E / 탭';
     for (const entry of bridgeLabels) labels.update(entry.label, entry.pos);
     for (const p of places) {
       const near =

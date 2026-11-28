@@ -19,7 +19,7 @@
 | --- | --- |
 | `src/main.ts` | 장면과 게임 시스템 연결, 입력·렌더 루프, IPC 갱신 처리 |
 | `src/audio/` | Web Audio 엔진·합성 레시피·시간대 앰비언트·축제 음악 |
-| `src/world/` | `island.ts` 섬, `bend.ts` 셰이더, `timeOfDay.ts` 테마 |
+| `src/world/` | `island.ts` 섬, `bend.ts` 셰이더, `timeOfDay.ts` 테마·보간, `sun.ts` 대표 시간대 좌표와 태양 계산 |
 | `src/game/` | 이벤트 로딩, 이동·캐릭터, 소문·대사·자원·요약, 진행 저장 |
 | `src/game/bridges/`, `src/world/bridges.ts` | 섬 쌍 날짜 장부·전역 대칭 자리 배정·소문 및 다리 모델 |
 | `src/game/festival/`, `src/world/festival.ts` | 섬별 머지 장부·축제 시간 계산과 광장 연출 |
@@ -34,6 +34,8 @@
 | `cli/` | `index.ts` add/list/remove/sync 명령 및 이벤트 JSON 출력 |
 | `scripts/check-desktop-package.mjs` | 패키지에 개인 이벤트 JSON이 포함되지 않았는지 검사 |
 | `design/`, `docs/`, `prototype/` | 시안, 기획 문서, 참고용 첫 프로토타입 |
+
+자동 하늘은 PC 시간대의 대표 도시 좌표를 사용하며, 미등록 시간대는 UTC 오프셋에서 경도를 추정한다. 위치 권한과 네트워크는 사용하지 않는다. 30초마다 및 창 복귀 시 갱신하고 테마는 1.5초 보간한다. 극야·백야에는 계절에 따른 밤·낮을 사용한다. `src/game/owl.ts`는 현재 섬의 최근 7일 커밋과 하늘을 판정한다. `src/world/owl.ts`의 그루터기 자리는 부엉이 출현 여부와 관계없이 이동 충돌과 장식 배치 금지 영역이다. 기존에 겹쳐 저장된 장식은 종류·방향·비용을 유지하고 가장 가까운 배치 가능 격자로 옮긴다.
 
 ## 데이터 흐름
 
@@ -66,6 +68,7 @@
 - `commit-village-construction:<섬 이름>`: 받은 이벤트 목록(ID로 중복 제거), 지출, 랜드마크 상태, 장식 위치·방향과 완성 소문. 기존 데이터에 장부가 없으면 현재 동기화 이벤트로 초기화한다. 벌레 보너스는 기존 `caughtBugs`의 섬별 키 개수로 계산한다.
 - `commit-village-festival:<섬 이름>`: 이미 본 머지 ID, 마지막 축제 시각, 축제 횟수. 기존 저장에 장부가 없으면 현재 머지를 본 것으로 초기화한다. 축제 진행 상태는 메모리에만 둔다.
 - `cv-bridges`: 버전 1 전역 쌍 장부. 키는 정렬된 두 섬 이름을 담은 JSON 배열 문자열이며 날짜 목록, 소문 생성 여부와 완료 시각을 저장한다. 손상되면 빈 장부를 사용한다. 등록 해제된 쌍도 보존한다. 활성 섬 쌍은 날짜 수 내림차순과 쌍 키 오름차순으로 정렬해 양쪽에 자리가 있을 때만 배정하며 각 섬의 채택 순서가 자리 번호다.
+- `commit-village-time-mode`: `auto`, `day`, `sunset`, `night` 중 선택한 하늘 모드. 기본은 `auto`이며 데모 해시에서는 저장하지 않는다.
 - `commit-village-sound`: 음소거와 마스터 볼륨 (`muted`, `volume`); 저장 실패 시 기본값을 사용한다.
 - `cv-selected-island`: 선택한 섬 이름 문자열. 여러 섬일 때 선택을 저장한다.
 
@@ -88,7 +91,9 @@ Electron 창은 `contextIsolation: true`, `nodeIntegration: false`, `sandbox: tr
 | `import.meta.env.DEV` | 렌더러에서 디버그 해시 허용 여부에 사용되는 Vite 값 |
 | `#play` | 요약을 건너뜀 |
 | `#talk=momo` | 요약을 건너뛰고 모모 대화 열기 |
-| `#night` | 요약을 건너뛰고 밤 테마로 시작 |
+| `#night` | 저장하지 않고 밤 테마로 고정 |
+| `#sky=HH:MM` | 저장하지 않고 해당 로컬 시각의 자동 하늘을 고정 |
+| `#owl-demo` | 저장하지 않고 밤과 부엉이를 표시 |
 | `#build` | 요약을 건너뛰고 건설 패널 열기 |
 | `#build-demo` | 저장하지 않는 장식·공사·완성 데모와 건설 패널 |
 | `#festival-demo` | 저장하지 않는 완성 광장과 진행 중 축제 |

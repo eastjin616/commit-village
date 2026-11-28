@@ -1,3 +1,4 @@
+import { owlPerch } from './owl';
 import * as THREE from 'three';
 import { bend } from './bend';
 import { useModel } from './models';
@@ -501,6 +502,30 @@ export function createIsland(scene: THREE.Scene) {
       [9.0, -6.5],
     ] as const
   ).forEach(([x, z]) => bush(x, z));
+
+  const stumpGeometry = new THREE.CylinderGeometry(0.5, 0.58, 0.42, 9);
+  const stump = mesh(
+    stumpGeometry,
+    bend(new THREE.MeshToonMaterial({ color: '#9A6B45' })),
+    owlPerch.x,
+    0.21,
+    owlPerch.z,
+  );
+  const stumpOutline = new THREE.Mesh(
+    stumpGeometry,
+    B('#2E2A26', { side: THREE.BackSide }),
+  );
+  stumpOutline.scale.setScalar(1.06);
+  stump.add(stumpOutline);
+  const stumpTop = mesh(
+    new THREE.CylinderGeometry(0.48, 0.48, 0.025, 9),
+    bend(new THREE.MeshToonMaterial({ color: '#D5AD79' })),
+    owlPerch.x,
+    0.425,
+    owlPerch.z,
+  );
+  stumpTop.castShadow = false;
+  obstacles.push(owlPerch);
 
   /* streak flower field (11 days) */
   {
