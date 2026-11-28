@@ -73,6 +73,7 @@
         "CFBundleDisplayName": "커밋 마을"
       }
     },
-    "executableName": "commit-village"
+    "executableName": "commit-village",
+    "publish": null
   }
 }
