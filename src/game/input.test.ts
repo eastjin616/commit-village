@@ -10,6 +10,7 @@ import {
 describe('게임 입력', () => {
   it('한글 조합 중에도 물리 키로 판정한다', () => {
     expect(gameKey({ code: 'KeyG', key: 'ㅎ', isComposing: true })).toBe('g');
+    expect(gameKey({ code: 'KeyH', key: 'ㅗ', isComposing: true })).toBe('h');
     expect(gameKey({ code: 'KeyM', key: 'ㅡ', isComposing: true })).toBe('m');
     expect(gameKey({ code: 'KeyW', key: 'ㅈ', isComposing: false })).toBe('w');
     expect(gameKey({ code: 'Digit1', key: '1', isComposing: false })).toBe('1');

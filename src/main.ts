@@ -1587,6 +1587,7 @@ async function start(): Promise<void> {
       interact();
     }
     if (key === 't' && !event.repeat) changeTime();
+    if (key === 'h' && !event.repeat) hud.toggleHint();
     if (
       key === 'enter' &&
       !event.repeat &&

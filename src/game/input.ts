@@ -12,6 +12,7 @@ const actions: Record<string, string> = {
   KeyB: 'b',
   KeyC: 'c',
   KeyG: 'g',
+  KeyH: 'h',
   KeyM: 'm',
   KeyR: 'r',
   Space: 'space',
