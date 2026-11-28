@@ -65,5 +65,11 @@ export function createRecap(
   overlay.append(card);
   document.body.append(overlay);
   overlay.hidden = skip;
-  return { isOpen: () => !overlay.hidden };
+  return {
+    isOpen: () => !overlay.hidden,
+    hide: () => {
+      overlay.hidden = true;
+    },
+    remove: () => overlay.remove(),
+  };
 }

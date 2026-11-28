@@ -93,6 +93,8 @@ import { createDialog } from './ui/dialog';
 import { createRecap } from './ui/recap';
 import { onboarding } from './ui/onboarding';
 import { canSwitchIsland, createIslandPicker } from './ui/island-picker';
+import { openSeaMap } from './ui/sea-map';
+import { islandSummary, mapBridges } from './game/sea-map';
 
 async function start(): Promise<void> {
   if (window.village && !location.hash) {
@@ -145,6 +147,7 @@ async function start(): Promise<void> {
     })();
   const now = new Date().toISOString();
   const debugHash =
+    location.hash === '#sea-map' ||
     window.village ||
     import.meta.env.DEV ||
     ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
@@ -153,6 +156,7 @@ async function start(): Promise<void> {
   const emptyDemo = debugHash === '#empty-island';
   const zoomDemo = debugHash === '#zoom=1.6';
   const pickerDemo = debugHash === '#picker-demo';
+  const seaMapDemo = debugHash === '#sea-map';
   const bridgeDemo = debugHash === '#bridge-demo';
   const festivalDemo = debugHash === '#festival-demo';
   const skyDemo = /^#sky=(?:[01]\d|2[0-3]):[0-5]\d$/.test(debugHash);
@@ -165,6 +169,7 @@ async function start(): Promise<void> {
     debugHash === '#night-homes=walk';
   const demo =
     emptyDemo ||
+    seaMapDemo ||
     zoomDemo ||
     skyDemo ||
     owlDemo ||
@@ -226,6 +231,29 @@ async function start(): Promise<void> {
     ].map((name) => ({ ...island, name, events: [] }));
     island = allIslands[0] ?? island;
   }
+  if (seaMapDemo) {
+    const names = ['솔바람', '별빛', '구름', '파도', '숲길', '노을'];
+    allIslands = names.map((name, index) => ({
+      ...island,
+      name,
+      streak: index,
+      events: Array.from(
+        { length: [0, 3, 8, 16, 30, 60][index] ?? 0 },
+        (_, i) => ({
+          id: `sea-demo-${index}-${i}`,
+          at: new Date(Date.now() - (i % 25) * 86400000).toISOString(),
+          type: 'feat' as const,
+          tags: [],
+          message: '',
+          keyword: '',
+          added: 0,
+          deleted: 0,
+          files: 0,
+        }),
+      ),
+    }));
+    island = allIslands[0] ?? island;
+  }
   if (emptyDemo) {
     island = { ...island, events: [], idleDays: 63 };
     allIslands = [island];
@@ -249,6 +277,22 @@ async function start(): Promise<void> {
         days: ['2026-01-01', '2026-01-02'],
         announced: false,
       };
+    }
+    if (seaMapDemo) {
+      ledger.pairs = {};
+      for (const [a, b] of [
+        [0, 1],
+        [2, 3],
+      ]) {
+        const left = allIslands[a ?? -1],
+          right = allIslands[b ?? -1];
+        if (left && right)
+          ledger.pairs[pairKey(left.name, right.name)] = {
+            days: ['2026-01-01', '2026-01-02', '2026-01-03'],
+            announced: true,
+            completedAt: now,
+          };
+      }
     }
     if (completePairs(ledger).length) sound.play('bridge');
     saveLedger(storage, ledger);
@@ -329,7 +373,9 @@ async function start(): Promise<void> {
     if (!demo) saveConstruction(storage, island.name, construction);
   };
   persistConstruction();
-  const recap = createRecap(
+  const previousVisit = progress.lastVisitAt;
+  const initialMap = (!location.hash && allIslands.length >= 2) || seaMapDemo;
+  let recap = createRecap(
     {
       ...island,
       events: [...island.events, ...bridgeRumors(ledger, island.name)],
@@ -356,6 +402,7 @@ async function start(): Promise<void> {
       '#humans',
     ].includes(debugHash),
   );
+  if (initialMap) recap.hide();
   progress.lastVisitAt = now;
   saveProgress(progress, storage);
   const rumorKey = (name: string, id: string) => `${island.name}:${name}:${id}`;
@@ -989,6 +1036,11 @@ async function start(): Promise<void> {
     void showWardrobe();
   };
   document.body.append(wardrobeButton);
+  const mapButton = document.createElement('button');
+  mapButton.type = 'button';
+  mapButton.className = 'btn map-button';
+  mapButton.textContent = '지도 · G';
+  document.body.append(mapButton);
   const soundButton = document.createElement('button');
   soundButton.type = 'button';
   soundButton.className = 'btn sound-button';
@@ -1052,8 +1104,12 @@ async function start(): Promise<void> {
       construction: panel.isOpen(),
       dialog: dialog.isOpen(),
       recap: recap.isOpen(),
-      onboarding: document.getElementById('onboarding') !== null,
+      onboarding:
+        document.getElementById('onboarding') !== null ||
+        creatorOpen ||
+        mapOpen,
     });
+  let mapOpen = false;
   const picker = createIslandPicker(
     (next) => switchIsland(next),
     () => keys.clear(),
@@ -1069,13 +1125,14 @@ async function start(): Promise<void> {
   function refreshSelect() {
     picker.update(allIslands, island.name);
     hud.setIslandShortcutVisible(allIslands.length >= 2);
+    mapButton.hidden = allIslands.length < 2;
   }
   refreshSelect();
   picker.setDisabled(!islandSwitchAllowed());
   document.body.tabIndex = -1;
   document.body.focus({ preventScroll: true });
   window.village?.onEventsUpdated((data) => {
-    if (bridgeDemo || pickerDemo) return;
+    if (bridgeDemo || pickerDemo || seaMapDemo) return;
     allIslands = data.islands;
     updateBridges();
     const next = allIslands.find((item) => item.name === island.name);
@@ -1351,13 +1408,71 @@ async function start(): Promise<void> {
   });
   if (pickerDemo) picker.open();
   let target: THREE.Vector3 | null = null;
+  function showMap(forced = false) {
+    if (mapOpen || allIslands.length < 2 || (!forced && !islandSwitchAllowed()))
+      return;
+    mapOpen = true;
+    keys.clear();
+    target = null;
+    const visible = allIslands;
+    const current = Math.max(
+      0,
+      visible.findIndex((item) => item.name === island.name),
+    );
+    const summaries = visible.map((item, index) => {
+      const state =
+        item.name === island.name
+          ? construction
+          : loadConstruction(storage, item.name, []);
+      const summary = islandSummary(item, state, ledger, progress, Date.now());
+      return seaMapDemo ? { ...summary, landmarksDone: index % 5 } : summary;
+    });
+    openSeaMap({
+      islands: summaries,
+      bridges: mapBridges(
+        visible.map((item) => item.name),
+        ledger,
+      ),
+      current,
+      sea: targetTheme.sea,
+      forced,
+      onChoose(index) {
+        const next = visible[index];
+        if (next && next.name !== island.name) switchIsland(next);
+        if (forced && !seaMapDemo) {
+          recap.remove();
+          recap = createRecap(
+            {
+              ...island,
+              events: [...island.events, ...bridgeRumors(ledger, island.name)],
+            },
+            previousVisit,
+            now,
+            false,
+          );
+        }
+      },
+      onClose() {
+        mapOpen = false;
+        document.body.focus({ preventScroll: true });
+      },
+    });
+  }
+  mapButton.onclick = () => showMap();
+  if (initialMap) showMap(!seaMapDemo);
   if (debugHash === '#avatar-creator') void showWardrobe();
   if (debugHash === '#build-place=bench') {
     point = { x: 1, z: 3 };
     beginPlacement('bench');
   }
   window.addEventListener('keydown', (event) => {
-    if (creatorOpen || picker.isOpen() || picker.contains(event.target)) return;
+    if (
+      mapOpen ||
+      creatorOpen ||
+      picker.isOpen() ||
+      picker.contains(event.target)
+    )
+      return;
     if (
       event.target instanceof HTMLElement &&
       (event.target.matches('input, textarea, select') ||
@@ -1381,6 +1496,10 @@ async function start(): Promise<void> {
     )
       dismissEmptyCard();
     if (!key) return;
+    if (key === 'g' && !event.repeat) {
+      showMap();
+      return;
+    }
     if (['zoomIn', 'zoomOut', 'zoomReset'].includes(key)) {
       event.preventDefault();
       if (!event.repeat)
@@ -1640,7 +1759,7 @@ async function start(): Promise<void> {
     }
     festivalVisual.update(clock.elapsedTime, time === 'night');
     const input =
-      creatorOpen || recap.isOpen() || panel.isOpen() || placement
+      mapOpen || creatorOpen || recap.isOpen() || panel.isOpen() || placement
         ? { x: 0, z: 0 }
         : keyDirection(keys);
     if (
