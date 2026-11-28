@@ -49,7 +49,7 @@ export function dialogue(
   event: VillageEvent,
 ): string {
   const keyword = safeText(event.keyword.trim()).slice(0, 30);
-  let subject = subjects[event.type];
+  const subject = subjects[event.type];
   if ((event.kind === 'bridge' || event.kind === 'build') && event.build) {
     const subject =
       event.kind === 'bridge'
@@ -62,14 +62,14 @@ export function dialogue(
     };
     return lines[personality];
   }
-  if (event.tags.includes('merge'))
-    subject = '함께 만든 일을 합쳐서 축제가 열린대';
-  else if (event.tags.includes('big'))
-    subject = `땅이 흔들릴 만큼 ${event.added + event.deleted}줄이 움직였대`;
-  else if (event.tags.includes('weekend'))
-    subject = '주말에도 일했대. 푹 쉬어야 할 텐데';
+  let detail = '';
+  if (event.tags.includes('big'))
+    detail = `땅이 흔들릴 만큼 ${event.added + event.deleted}줄이 움직였대`;
+  else if (event.tags.includes('merge'))
+    detail = '모두 함께 합쳐서 축제 분위기래';
   else if (event.tags.includes('night'))
-    subject = '늦은 밤에도 불이 켜져 있었대';
+    detail = '늦은 밤에도 불이 켜져 있었대';
+  else if (event.tags.includes('weekend')) detail = '주말에도 일했대';
   const seed = [...`${event.id}:${personality}`].reduce(
     (hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0,
     0,
@@ -79,7 +79,11 @@ export function dialogue(
     : ['', '마을에 소식이 있어.'];
   const time = seed % 2 ? `${naturalTime(new Date(event.at))} ` : '';
   return voices[personality](
-    joinSentences(context[seed % context.length] ?? '', `${time}${subject}`),
+    joinSentences(
+      context[seed % context.length] ?? '',
+      `${time}${subject}`,
+      detail,
+    ),
   );
 }
 export function idleDuration(days: number): string {

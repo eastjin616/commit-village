@@ -101,25 +101,20 @@ export function toEvent(commit: Commit): VillageEvent {
   if (hour >= 2 && hour < 5) tags.push('night');
   if (day === 0 || day === 6) tags.push('weekend');
   if (commit.added + commit.deleted >= 1000) tags.push('big');
-  const words = message
+  const phrase = message
     .replace(/^[a-z]+(?:\([^)]*\))?!?:\s*/i, '')
     .trim()
-    .split(/\s+/);
-  const word =
-    words.find(
-      (value) =>
-        !/^(?:add|update|fix|remove|implement|change|추가|수정|변경|구현|제거)$/i.test(
-          value,
-        ),
-    ) ??
-    words[0] ??
-    '';
-  const keyword = word
-    .replace(
+    .replace(/\s+/g, ' ');
+  const truncated = phrase.length > 16;
+  const prefix = truncated ? phrase.slice(0, 16) : phrase;
+  const boundary =
+    truncated && !/\s/.test(phrase[16] ?? '') ? prefix.lastIndexOf(' ') : -1;
+  const excerpt = (boundary > 0 ? prefix.slice(0, boundary) : prefix).trimEnd();
+  const keyword =
+    excerpt.replace(
       /(?<=[가-힣]{2})(?:에서|으로|의|을|를|이|가|은|는|에|로|와|과|도)$/,
       '',
-    )
-    .slice(0, 12);
+    ) + (truncated ? '…' : '');
   return {
     id: commit.hash.slice(0, 7),
     at: commit.at,

@@ -88,6 +88,38 @@ describe('dialogue coverage', () => {
       });
     }
   }
+  it.each(['chatty', 'careful', 'lazy'] as const)(
+    'preserves feat and fix subjects for merge rumors in the %s voice',
+    (personality) => {
+      for (const [type, subject] of [
+        ['feat', '새로운 것이 생겼대'],
+        ['fix', '벌레를 고쳤대'],
+      ] as const) {
+        const result = dialogue(personality, {
+          ...event,
+          type,
+          tags: ['merge'],
+        });
+        expect(result).toContain(subject);
+        expect(result).toContain('모두 함께 합쳐서 축제 분위기래');
+        expect(result).not.toContain('축제가 열린대');
+      }
+    },
+  );
+  it('uses only the highest-priority tag detail', () => {
+    const result = dialogue('chatty', {
+      ...event,
+      tags: ['weekend', 'night', 'merge', 'big'],
+    });
+    expect(result).toContain('3줄');
+    expect(result).not.toMatch(/축제|늦은 밤|주말/);
+    expect(
+      dialogue('chatty', { ...event, tags: ['weekend', 'night', 'merge'] }),
+    ).toContain('축제 분위기');
+    expect(
+      dialogue('chatty', { ...event, tags: ['weekend', 'night'] }),
+    ).toContain('늦은 밤');
+  });
   it.each([
     ['merge', '축제'],
     ['night', '늦은 밤'],

@@ -38,13 +38,16 @@ describe('git log 변환', () => {
   });
   it.each([
     [
-      'feat(world): 프로토타입의 3D 섬과 캐릭터를 TypeScript 모듈로 이식 (#2)',
-      '프로토타입',
+      'feat(game): 문 두드린 뒤 귀가할 때 문워크 대신 걷기 (#31)',
+      '문 두드린 뒤 귀가할 때…',
     ],
-    ['fix: 로그인 토큰 만료 처리', '로그인'],
-    ['docs: README 설치 가이드', 'README'],
-    ['feat: add Vite support', 'Vite'],
-    ['feat: 추가 로그인 기능', '로그인'],
+    ['fix: 로그인 토큰 만료 처리', '로그인 토큰 만료 처리'],
+    ['docs: README 설치 가이드', 'README 설치 가이드'],
+    ['feat: add Vite support', 'add Vite support'],
+    ['fix: 긴단어가있는제목을 개선', '긴단어가있는제목을 개선'],
+    ['feat: abcdefghijklmnopqrstuvwxyz', 'abcdefghijklmnop…'],
+    ['feat: 마을의 나무를', '마을의 나무'],
+    ['feat: ', ''],
   ])('제목 %s에서 키워드를 추출한다', (subject, keyword) => {
     expect(toEvent({ ...parseGitLog(sample)[0]!, subject }).keyword).toBe(
       keyword,
@@ -55,7 +58,7 @@ describe('git log 변환', () => {
     expect(toEvent({ ...commit, added: 997 })).toMatchObject({
       type: 'fix',
       tags: ['merge', 'night', 'weekend', 'big'],
-      keyword: '버그',
+      keyword: '버그 고침',
     });
     expect(
       toEvent({ ...commit, at: '2026-11-23T05:00:00+09:00', parents: 1 }),

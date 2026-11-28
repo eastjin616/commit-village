@@ -29,8 +29,12 @@ describe('door response', () => {
     expect(updateDoorPhase('yawning', 1, false, false)).toBe('talking');
     expect(updateDoorPhase('talking', 0, true, false)).toBe('farewell');
     expect(updateDoorPhase('farewell', 0.35, true, false)).toBe('turningHome');
-    expect(updateDoorPhase('turningHome', 0.19, true, false)).toBe('turningHome');
-    expect(updateDoorPhase('turningHome', 0.2, true, false)).toBe('walkingHome');
+    expect(updateDoorPhase('turningHome', 0.19, true, false)).toBe(
+      'turningHome',
+    );
+    expect(updateDoorPhase('turningHome', 0.2, true, false)).toBe(
+      'walkingHome',
+    );
     expect(updateDoorPhase('walkingHome', 0.8, true, false)).toBe('done');
     expect(updateDoorPhase('opening', 0, false, true)).toBe('talking');
     expect(updateDoorPhase('talking', 0, true, true)).toBe('done');
@@ -73,6 +77,18 @@ it.each(['chatty', 'careful', 'lazy'] as const)(
     const idle = idleDialogue(personality, 61);
     const lines = {
       rumor,
+      featMerge: dialogue(personality, {
+        ...event,
+        type: 'feat',
+        tags: ['merge'],
+        keyword: '문 두드리기',
+      }),
+      fixMerge: dialogue(personality, {
+        ...event,
+        type: 'fix',
+        tags: ['merge'],
+        keyword: '문 두드리기',
+      }),
       idle,
       sleepyRumor: sleepyDialogue(personality, rumor),
       sleepyIdle: sleepyDialogue(personality, idle),
