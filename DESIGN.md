@@ -50,7 +50,8 @@
 | --- | --- | --- |
 | 패널 | `.panel` | 종이 배경, `4px solid #2E2A26`, 반경 16px, `0 5px 0` 잉크 그림자 |
 | 기본 버튼 | `.btn` | 패널과 동일한 외형, 최소 높이 48px, 좌우 padding 18px, 초점 외곽선 3px |
-| 섬 선택창 | `.island-select` | 종이 배경과 4px 잉크 테두리, 반경 16px, Jua 글꼴과 잉크색 화살표, 최소 높이 44px, 버튼과 같은 초점 외곽선 |
+| 섬 선택기 | `.island-picker` | 종이색 버튼과 목록, 4px 잉크 테두리, 반경 16px, Jua 글꼴; 선택 항목은 노랑과 잉크색 점, 활성 항목은 2px 잉크 안쪽 테두리 |
+| 저장소 체크박스 | `.onboarding-repo input` | 24px, 3px 잉크 테두리, 반경 8px; 선택 시 연두 배경과 잉크 체크 |
 | 강조 버튼 | `.recap-button`, `.onboarding-choose` | 노랑 배경; 요약 버튼은 3px 테두리, 반경 12px, padding 10px 18px |
 | 시작 버튼 | `.btn.onboarding-start` | 연두 배경, 비활성 시 opacity 0.5 |
 | 보조 동작 | `.onboarding-controls button` | 배경·테두리 없음, `#5A694E`, 비활성 시 opacity 0.5 |

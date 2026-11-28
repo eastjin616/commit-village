@@ -21,10 +21,14 @@ export function createHud(onTime: () => void, island: string, sample: boolean) {
   const hint = document.createElement('div');
   hint.id = 'hint';
   hint.className = 'panel';
-  hint.textContent =
+  const hintText =
     'WASD·방향키로 걷기 · 땅을 클릭해 이동 · E / 탭으로 대화 · 스페이스로 점프 · T로 시간 바꾸기';
+  hint.textContent = hintText;
   document.body.append(hud, button, hint);
   return {
+    setIslandShortcutVisible(visible: boolean) {
+      hint.textContent = hintText + (visible ? ' · 1~9 섬 이동' : '');
+    },
     setHintHidden(hidden: boolean) {
       hint.hidden = hidden;
     },

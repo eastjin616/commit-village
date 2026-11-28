@@ -25,6 +25,7 @@
 | `src/game/festival/`, `src/world/festival.ts` | 섬별 머지 장부·축제 시간 계산과 광장 연출 |
 | `src/game/construction/` | 섬별 장부, 해금·건설 진행, 배치·회수와 저장 복원 |
 | `src/world/decorations.ts`, `src/ui/construction.ts` | 장식 모델과 건설 패널 |
+| `src/ui/island-picker.ts` | 섬 목록과 키보드 선택, 최근 30일 커밋 수 |
 | `src/ui/` | HUD·이름표·대화·요약·온보딩과 `style.css` |
 | `src/shared/` | `events.ts` 데이터 계약, `desktop.ts` preload API 타입 |
 | `core/` | `git.ts` Git 실행·동기화, `events.ts` 파싱·분류, `config.ts` 설정 |
@@ -90,6 +91,7 @@ Electron 창은 `contextIsolation: true`, `nodeIntegration: false`, `sandbox: tr
 | `#build` | 요약을 건너뛰고 건설 패널 열기 |
 | `#build-demo` | 저장하지 않는 장식·공사·완성 데모와 건설 패널 |
 | `#festival-demo` | 저장하지 않는 완성 광장과 진행 중 축제 |
+| `#picker-demo` | 저장하지 않는 가상 섬 네 개와 열린 섬 선택기 |
 | `#bridge-demo` | 저장하지 않는 완성 다리와 2/3 공사 다리 데모 |
 | `#build-place=bench` | 저장하지 않는 데모에서 벤치 배치 모드와 가능한 고스트 표시 |
 

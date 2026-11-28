@@ -23,7 +23,6 @@ import {
   assignBridgeSlots,
   updateLedger,
 } from './game/bridges/bridges';
-import { safeText } from './game/dialogue';
 import { recentEvents } from './game/recap';
 import { placementVisibility } from './ui/placement';
 import { nextTime, themes, type TimeOfDay } from './world/timeOfDay';
@@ -53,6 +52,7 @@ import { browserStorage, loadSave, saveProgress } from './game/save';
 import { createDialog } from './ui/dialog';
 import { createRecap } from './ui/recap';
 import { onboarding } from './ui/onboarding';
+import { canSwitchIsland, createIslandPicker } from './ui/island-picker';
 
 async function start(): Promise<void> {
   if (window.village) {
@@ -77,10 +77,12 @@ async function start(): Promise<void> {
     ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
       ? location.hash
       : '';
+  const pickerDemo = debugHash === '#picker-demo';
   const bridgeDemo = debugHash === '#bridge-demo';
   const festivalDemo = debugHash === '#festival-demo';
   const demo =
     bridgeDemo ||
+    pickerDemo ||
     festivalDemo ||
     debugHash === '#build-demo' ||
     debugHash === '#build-place=bench';
@@ -92,6 +94,15 @@ async function start(): Promise<void> {
       island,
       ...demoNames.map((name) => ({ ...island, name, events: [] })),
     ];
+  }
+  if (pickerDemo) {
+    allIslands = [
+      '솔바람',
+      '별빛',
+      '구름',
+      '아주 길고 아름다운 이름을 가진 작은 섬마을과 반짝이는 바다 건너 숲속의 이야기',
+    ].map((name) => ({ ...island, name, events: [] }));
+    island = allIslands[0] ?? island;
   }
   const sound = createSound(debugHash === '#night' ? 'night' : 'day');
   const storage = demo ? undefined : browserStorage();
@@ -154,7 +165,7 @@ async function start(): Promise<void> {
   let missingPlaza = false;
   let pendingMerges = startupRecent;
   const startupPlazaComplete = receive(construction, island.events);
-  if (demo && !bridgeDemo) {
+  if (demo && !bridgeDemo && !pickerDemo) {
     if (debugHash === '#build-place=bench')
       receiveEvents(
         construction,
@@ -200,6 +211,7 @@ async function start(): Promise<void> {
       '#build-place=bench',
       '#bridge-demo',
       '#festival-demo',
+      '#picker-demo',
     ].includes(debugHash),
   );
   progress.lastVisitAt = now;
@@ -619,43 +631,35 @@ async function start(): Promise<void> {
     dialog.close();
     talking = null;
   }
-  let select: HTMLSelectElement | undefined;
+  const islandSwitchAllowed = () =>
+    canSwitchIsland({
+      placement: placement !== null,
+      construction: panel.isOpen(),
+      dialog: dialog.isOpen(),
+      recap: recap.isOpen(),
+      onboarding: document.getElementById('onboarding') !== null,
+    });
+  const picker = createIslandPicker(
+    (next) => switchIsland(next),
+    () => keys.clear(),
+    islandSwitchAllowed,
+  );
+  document.getElementById('hud')?.append(picker.element);
   function switchIsland(next: typeof island) {
     if (!demo) localStorage.setItem('cv-selected-island', next.name);
     applyIsland(next);
-    if (select) select.value = next.name;
+    refreshSelect();
   }
   function refreshSelect() {
-    if (allIslands.length < 2) {
-      select?.remove();
-      select = undefined;
-      return;
-    }
-    if (!select) {
-      select = document.createElement('select');
-      select.className = 'island-select';
-      select.setAttribute('aria-label', '섬 선택');
-      select.onchange = () => {
-        const next = allIslands.find((item) => item.name === select?.value);
-        if (next) switchIsland(next);
-        select?.blur();
-      };
-      document.getElementById('hud')?.append(select);
-    }
-    select.replaceChildren();
-    for (const item of allIslands) {
-      const option = document.createElement('option');
-      option.value = item.name;
-      option.textContent = safeText(item.name).slice(0, 30);
-      select.append(option);
-    }
-    select.value = island.name;
+    picker.update(allIslands, island.name);
+    hud.setIslandShortcutVisible(allIslands.length >= 2);
   }
   refreshSelect();
+  picker.setDisabled(!islandSwitchAllowed());
   document.body.tabIndex = -1;
   document.body.focus({ preventScroll: true });
   window.village?.onEventsUpdated((data) => {
-    if (bridgeDemo) return;
+    if (bridgeDemo || pickerDemo) return;
     allIslands = data.islands;
     updateBridges();
     const next = allIslands.find((item) => item.name === island.name);
@@ -767,16 +771,28 @@ async function start(): Promise<void> {
   applyTime();
   const keys = new Set<string>();
   window.addEventListener('focusin', (event) => {
-    if (event.target === select) keys.clear();
+    if (picker.contains(event.target)) keys.clear();
   });
+  if (pickerDemo) picker.open();
   let target: THREE.Vector3 | null = null;
   if (debugHash === '#build-place=bench') {
     point = { x: 1, z: 3 };
     beginPlacement('bench');
   }
   window.addEventListener('keydown', (event) => {
-    if (event.target === select) return;
+    if (picker.isOpen() || picker.contains(event.target)) return;
     const key = event.key.toLowerCase();
+    if (
+      /^[1-9]$/.test(key) &&
+      allIslands.length >= 2 &&
+      islandSwitchAllowed() &&
+      !event.repeat &&
+      event.target === document.body
+    ) {
+      const next = allIslands[Number(key) - 1];
+      if (next) switchIsland(next);
+      return;
+    }
     if (
       [
         'w',
@@ -961,6 +977,7 @@ async function start(): Promise<void> {
   look.copy(player.group.position);
   let nextStep = 0;
   function tick(): void {
+    picker.setDisabled(!islandSwitchAllowed());
     const dt = Math.min(clock.getDelta(), 0.05);
     if (pendingMerges.length && !recap.isOpen()) {
       processFestival(pendingMerges, startupPlazaComplete);
