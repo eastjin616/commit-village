@@ -174,6 +174,15 @@ app
         sandbox: true,
       },
     });
+    const updateAudioMute = () => {
+      window.webContents.setAudioMuted(
+        window.isMinimized() || !window.isVisible(),
+      );
+    };
+    window.on('minimize', updateAudioMute);
+    window.on('hide', updateAudioMute);
+    window.on('restore', updateAudioMute);
+    window.on('show', updateAudioMute);
     window.on('close', (event) => {
       if (shouldHideOnClose(quitting)) {
         event.preventDefault();

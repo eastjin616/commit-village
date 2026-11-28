@@ -47,9 +47,25 @@ export function createAmbient(ctx: AudioContext, destination: AudioNode) {
       nextBird = now + 6 + Math.random() * 8;
     }
     if (time === 'night' && now >= nextCricket) {
-      for (let i = 0; i < 3; i++)
-        tone(ctx, layers.crickets, 2800, now + i * 0.12, 0.07, 0.009);
-      nextCricket = now + 2 + Math.random() * 3;
+      const chirp = ctx.createBufferSource();
+      chirp.buffer = buffer;
+      const band = ctx.createBiquadFilter();
+      band.type = 'bandpass';
+      band.frequency.value = 4000 + Math.random() * 500;
+      band.Q.value = 4;
+      const envelope = ctx.createGain();
+      const count = 4 + Math.floor(Math.random() * 3);
+      envelope.gain.setValueAtTime(0, now);
+      for (let i = 0; i < count; i++) {
+        const start = now + i * 0.025;
+        envelope.gain.setValueAtTime(0, start);
+        envelope.gain.linearRampToValueAtTime(0.0045, start + 0.004);
+        envelope.gain.linearRampToValueAtTime(0, start + 0.015);
+      }
+      chirp.connect(band).connect(envelope).connect(layers.crickets);
+      chirp.start(now);
+      chirp.stop(now + count * 0.025);
+      nextCricket = now + 4 + Math.random() * 5;
     }
     if (time === 'sunset' && now >= nextPad) {
       [196, 246.94, 293.66].forEach((f) =>

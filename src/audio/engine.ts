@@ -63,3 +63,13 @@ export function createGate(context: Pick<AudioContext, 'resume'>) {
     },
   };
 }
+
+export function backgroundLevel({
+  hidden,
+  focused,
+}: {
+  hidden: boolean;
+  focused: boolean;
+}): number {
+  return !hidden && focused ? 1 : 0;
+}

@@ -1,7 +1,12 @@
 import type { Personality } from '../game/dialogue';
 import type { TimeOfDay } from '../world/timeOfDay';
 import { browserStorage } from '../game/save';
-import { createGate, loadSettings, saveSettings } from './engine';
+import {
+  backgroundLevel,
+  createGate,
+  loadSettings,
+  saveSettings,
+} from './engine';
 import { recipes, tone, voices, type SoundName } from './recipes';
 import { createAmbient } from './ambient';
 import { createMusic } from './music';
@@ -37,7 +42,10 @@ export function createSound(initialTime: TimeOfDay, persist = true) {
   const master = context.createGain();
   master.gain.value = settings.muted ? 0 : settings.volume;
   const background = context.createGain();
-  background.gain.value = document.hidden ? 0 : 1;
+  background.gain.value = backgroundLevel({
+    hidden: document.hidden,
+    focused: document.hasFocus(),
+  });
   master.connect(limiter).connect(context.destination);
   background.connect(master);
   const gate = createGate(context);
@@ -56,14 +64,20 @@ export function createSound(initialTime: TimeOfDay, persist = true) {
     music = createMusic(context, background);
     if (festival) music.start();
   });
-  document.addEventListener('visibilitychange', () => {
+  const updateBackground = () => {
     background.gain.cancelScheduledValues(context.currentTime);
     background.gain.setTargetAtTime(
-      document.hidden ? 0 : 1,
+      backgroundLevel({
+        hidden: document.hidden,
+        focused: document.hasFocus(),
+      }),
       context.currentTime,
       0.3,
     );
-  });
+  };
+  document.addEventListener('visibilitychange', updateBackground);
+  window.addEventListener('blur', updateBackground);
+  window.addEventListener('focus', updateBackground);
   return {
     play(name: SoundName) {
       if (settings.muted) return;

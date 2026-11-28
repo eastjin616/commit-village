@@ -1,8 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
 import { recipes, voices, ambientFor } from './recipes';
-import { loadSettings, saveSettings, createGate } from './engine';
+import {
+  loadSettings,
+  saveSettings,
+  createGate,
+  backgroundLevel,
+} from './engine';
 
 describe('sound configuration', () => {
+  it('plays background only when visible and focused', () => {
+    expect(backgroundLevel({ hidden: false, focused: true })).toBe(1);
+    expect(backgroundLevel({ hidden: false, focused: false })).toBe(0);
+    expect(backgroundLevel({ hidden: true, focused: true })).toBe(0);
+    expect(backgroundLevel({ hidden: true, focused: false })).toBe(0);
+  });
   it('maps named effects and distinguishes resident voices', () => {
     expect(recipes.bug.length).toBeGreaterThan(0);
     expect(recipes.landmark.length).toBeGreaterThanOrEqual(3);
