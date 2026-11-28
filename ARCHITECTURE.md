@@ -15,6 +15,8 @@
 
 웹 데모는 `npm run build:pages`로 `/commit-village/` 기반 빌드 후 `scripts/demo-events.ts`가 가상 커밋을 공유 이벤트 변환기로 JSON에 기록한다. `VITE_WEB_DEMO=1`은 데모 표시와 설치 안내를 켠다. `.github/workflows/pages.yml`이 main 푸시, 수동 실행, 매주 월요일에 빌드해 GitHub Pages에 배포한다. 모델은 Vite `BASE_URL`을 사용한다.
 
+데스크톱 배포는 `.github/workflows/release.yml`이 맡는다. `v*` 태그 푸시 시 macOS 14(Apple Silicon) 러너에서 태그와 `package.json` 버전 일치를 확인하고 `npm run check`, `npm run dist`(애드혹 서명, `build.publish: null`로 electron-builder 자체 업로드는 끔)를 실행한 뒤 DMG와 `SHA256SUMS.txt`를 `gh release create`로 올린다. 릴리스 본문은 `.github/release-notes.md`다.
+
 ## 폴더와 주요 파일
 
 | 경로 | 역할 |

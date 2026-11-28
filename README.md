@@ -87,7 +87,11 @@ WASD 또는 방향키로 걷고, 스페이스로 점프하며, E 또는 탭으�
 
 ## 설치
 
-Apple Silicon Mac에서 `npm run dist`를 실행하면 `dist/`에 DMG가 생성된다. 검사가 끝나면 중간 산출물 `dist/mac-arm64/`는 지운다(Spotlight에 앱이 두 개로 보이지 않게). DMG를 열어 커밋 마을을 응용 프로그램 폴더로 옮긴다. 서명과 공증이 없으므로 첫 실행에는 앱을 우클릭하고 **열기**를 선택한다.
+**받아서 쓰기 (Apple Silicon Mac):** [Releases](https://github.com/eastjin616/commit-village/releases/latest)에서 `commit-village-…-arm64.dmg`를 받아 열고, 커밋 마을을 응용 프로그램 폴더로 옮긴다. 애플 개발자 인증서로 서명·공증하지 않은 앱이라 첫 실행에는 앱을 우클릭하고 **열기**를 선택한다. 그래도 막히면 **시스템 설정 → 개인정보 보호 및 보안**의 **그래도 열기**를 누른다.
+
+**직접 빌드:** Apple Silicon Mac에서 `npm run dist`를 실행하면 `dist/`에 DMG가 생성된다. 검사가 끝나면 중간 산출물 `dist/mac-arm64/`는 지운다(Spotlight에 앱이 두 개로 보이지 않게).
+
+**새 버전 배포:** `package.json`의 `version`을 올려 머지한 뒤 같은 버전의 태그(예: `v0.1.0`)를 푸시하면 Release 워크플로가 DMG와 체크섬을 Releases에 올린다.
 
 창을 닫아도 메뉴바에 앱이 남는다. 메뉴바에서 마을을 다시 열거나 동기화, 새 소문 알림, 로그인 시 자동 실행을 설정하고 종료할 수 있다.
 
