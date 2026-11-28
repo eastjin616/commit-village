@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { bend } from '../world/bend';
+import { avatarOptions, type Avatar } from './avatar';
 export function createCharacters(
   scene: THREE.Scene,
   mesh: (
@@ -234,6 +235,329 @@ export function createCharacters(
     };
   }
 
+  function human(avatar: Avatar) {
+    const group = new THREE.Group();
+    scene.add(group);
+    const body = new THREE.Group();
+    group.add(body);
+    const head = new THREE.Group();
+    head.position.y = 1.22;
+    body.add(head);
+    const armL = new THREE.Group();
+    const armR = new THREE.Group();
+    armL.position.set(-0.36, 0.55, 0);
+    armR.position.set(0.36, 0.55, 0);
+    body.add(armL, armR);
+    const footL = new THREE.Group();
+    const footR = new THREE.Group();
+    footL.position.set(-0.17, 0.1, 0.04);
+    footR.position.set(0.17, 0.1, 0.04);
+    group.add(footL, footR);
+    const appearance = new THREE.Group();
+    body.add(appearance);
+    const person = {
+      group,
+      body,
+      head,
+      armL,
+      armR,
+      footL,
+      footR,
+      appearance,
+      eyes: [] as THREE.Group[],
+      phase: Math.random() * 6,
+      blink: 1 + Math.random() * 3,
+      hop: 0,
+    };
+    applyAvatar(person, avatar);
+    return person;
+  }
+  type Human = ReturnType<typeof human>;
+  function applyAvatar(person: Human, avatar: Avatar) {
+    for (const container of [
+      person.head,
+      person.appearance,
+      person.armL,
+      person.armR,
+      person.footL,
+      person.footR,
+    ]) {
+      const geometries = new Set<THREE.BufferGeometry>();
+      container.traverse((child) => {
+        if (child instanceof THREE.Mesh) geometries.add(child.geometry);
+      });
+      container.clear();
+      for (const geometry of geometries) geometry.dispose();
+    }
+    person.eyes.length = 0;
+    const skin =
+      avatarOptions.skin.find((item) => item.id === avatar.skin)?.color ??
+      '#F5CBAF';
+    const hair =
+      avatarOptions.hairColor.find((item) => item.id === avatar.hairColor)
+        ?.color ?? '#393238';
+    const outfit =
+      avatarOptions.outfitColor.find((item) => item.id === avatar.outfitColor)
+        ?.color ?? '#E4775B';
+    const skull = part(sph(0.62, 20, 16), skin, 0, 0, 0, person.head, 1.06);
+    skull.scale.set(1.05, 0.92, 0.95);
+    // The front edge sits above the eyes; tilting the cap lowers its back edge.
+    const cap = part(
+      new THREE.SphereGeometry(0.66, 24, 16, 0, Math.PI * 2, 0, 1.5),
+      hair,
+      0,
+      0,
+      0,
+      person.head,
+      1.04,
+    );
+    cap.rotation.x = -0.3;
+    for (let i = -2; i <= 2; i++) {
+      const fringe = part(
+        sph(0.12, 12, 8),
+        hair,
+        i * 0.17,
+        0.27,
+        0.57 - Math.abs(i) * 0.025,
+        person.head,
+        0,
+      );
+      fringe.scale.set(1.15, 0.65, 0.55);
+    }
+    if (avatar.hair === 'bob') {
+      const back = part(sph(0.53, 18, 14), hair, 0, -0.12, -0.18, person.head);
+      back.scale.set(1.12, 0.92, 0.85);
+      for (const side of [-1, 1]) {
+        const sideHair = part(
+          sph(0.23, 12, 10),
+          hair,
+          side * 0.5,
+          -0.17,
+          -0.03,
+          person.head,
+        );
+        sideHair.scale.set(0.65, 1.6, 1.25);
+      }
+    } else if (avatar.hair === 'curly') {
+      for (let i = 0; i < 9; i++) {
+        const angle = (i / 8) * Math.PI * 2;
+        const curl = part(
+          sph(0.17, 12, 10),
+          hair,
+          Math.cos(angle) * 0.47,
+          0.36,
+          Math.sin(angle) * 0.4,
+          person.head,
+        );
+        curl.scale.set(1, 0.95, 1);
+      }
+    } else if (avatar.hair === 'ponytail') {
+      const tail = part(sph(0.23, 14, 10), hair, 0, 0.45, -0.66, person.head);
+      tail.scale.set(0.85, 1.5, 1.25);
+      tail.rotation.x = -0.5;
+      const tie = part(
+        new THREE.TorusGeometry(0.14, 0.035, 8, 16),
+        outfit,
+        0,
+        0.48,
+        -0.48,
+        person.head,
+      );
+      tie.rotation.x = 0.7;
+    } else if (avatar.hair === 'pigtails') {
+      for (const side of [-1, 1]) {
+        const bunch = part(
+          sph(0.22, 14, 10),
+          hair,
+          side * 0.65,
+          -0.27,
+          0.08,
+          person.head,
+        );
+        bunch.scale.set(0.8, 1.55, 0.85);
+        bunch.rotation.z = side * 0.18;
+        const tie = part(
+          new THREE.TorusGeometry(0.14, 0.03, 8, 16),
+          outfit,
+          side * 0.61,
+          -0.04,
+          0.08,
+          person.head,
+        );
+        tie.rotation.x = Math.PI / 2;
+      }
+    } else if (avatar.hair === 'spiky') {
+      for (let i = 0; i < 6; i++) {
+        const angle = (i / 6) * Math.PI * 2;
+        const spike = part(
+          new THREE.ConeGeometry(0.15, 0.36, 6),
+          hair,
+          Math.cos(angle) * 0.36,
+          0.55,
+          Math.sin(angle) * 0.36,
+          person.head,
+        );
+        spike.rotation.z = -Math.cos(angle) * 0.45;
+        spike.rotation.x = Math.sin(angle) * 0.45;
+      }
+    } else if (avatar.hair === 'long') {
+      const back = part(sph(0.5, 16, 12), hair, 0, -0.4, -0.32, person.head);
+      back.scale.set(1.05, 1.65, 0.48);
+      for (const side of [-1, 1]) {
+        const strand = part(
+          sph(0.14, 12, 10),
+          hair,
+          side * 0.51,
+          -0.35,
+          0.1,
+          person.head,
+        );
+        strand.scale.set(0.7, 3.4, 0.7);
+      }
+    }
+    for (const side of [-1, 1]) {
+      const eye = new THREE.Group();
+      eye.position.set(side * 0.22, 0.04, 0.55);
+      person.head.add(eye);
+      const pupil = mesh(sph(0.075, 12, 10), T('#2E2A26'), 0, 0, 0, eye);
+      pupil.scale.set(
+        0.8,
+        avatar.face === 'sleepy' || avatar.face === 'smile' ? 0.35 : 1.1,
+        0.5,
+      );
+      if (avatar.face === 'smile') pupil.rotation.z = side * 0.35;
+      if (avatar.face === 'sparkle')
+        mesh(sph(0.03, 8, 6), whiteMat, 0.02, 0.02, 0.04, eye);
+      person.eyes.push(eye);
+      if (avatar.accessory === 'glasses')
+        mesh(
+          new THREE.TorusGeometry(0.135, 0.022, 6, 18),
+          T('#2E2A26'),
+          side * 0.22,
+          0.04,
+          0.6,
+          person.head,
+        );
+      const arm = side < 0 ? person.armL : person.armR;
+      const sleeve = part(sph(0.11, 12, 10), outfit, 0, 0, 0, arm, 1.16);
+      sleeve.scale.set(0.8, 1.25, 0.8);
+      part(sph(0.08, 10, 8), skin, 0, -0.12, 0, arm);
+      const foot = side < 0 ? person.footL : person.footR;
+      const shoe = part(
+        sph(0.14, 12, 10),
+        avatar.shoes === 'boots'
+          ? '#755041'
+          : avatar.shoes === 'slippers'
+            ? outfit
+            : '#F4E5C9',
+        0,
+        0,
+        0,
+        foot,
+        1.14,
+      );
+      shoe.scale.set(1, avatar.shoes === 'boots' ? 1 : 0.7, 1.3);
+    }
+    const mouth = mesh(
+      new THREE.TorusGeometry(0.05, 0.012, 6, 12, Math.PI),
+      T('#2E2A26'),
+      0,
+      -0.13,
+      0.58,
+      person.head,
+    );
+    mouth.rotation.z = Math.PI;
+    if (avatar.accessory === 'beanie') {
+      const hat = part(
+        new THREE.SphereGeometry(0.7, 20, 12, 0, Math.PI * 2, 0, 1.1),
+        outfit,
+        0,
+        0.04,
+        0,
+        person.head,
+      );
+      hat.scale.y = 0.92;
+    }
+    if (avatar.accessory === 'headphones') {
+      const band = part(
+        new THREE.TorusGeometry(0.69, 0.035, 8, 24, Math.PI),
+        outfit,
+        0,
+        0.06,
+        0,
+        person.head,
+      );
+      band.rotation.z = 0;
+      for (const side of [-1, 1])
+        part(sph(0.14, 10, 8), outfit, side * 0.68, 0.06, 0, person.head);
+    }
+    const torso = part(sph(0.34), outfit, 0, 0.5, 0, person.appearance);
+    torso.scale.set(1, 0.95, 0.9);
+    const bottom = part(
+      avatar.bottom === 'skirt'
+        ? new THREE.ConeGeometry(0.35, 0.35, 12)
+        : sph(0.28),
+      '#755041',
+      0,
+      0.27,
+      0,
+      person.appearance,
+    );
+    if (avatar.bottom !== 'skirt') bottom.scale.set(1, 0.6, 0.8);
+    if (avatar.bottom === 'pants') {
+      for (const side of [-1, 1]) {
+        const leg = part(
+          sph(0.12, 10, 8),
+          '#755041',
+          side * 0.16,
+          0.16,
+          0,
+          person.appearance,
+        );
+        leg.scale.set(1, 1.4, 1);
+      }
+    }
+    if (avatar.top === 'overalls' || avatar.top === 'vest') {
+      const bib = part(
+        new THREE.BoxGeometry(0.32, 0.25, 0.06),
+        '#F4E5C9',
+        0,
+        0.52,
+        0.29,
+        person.appearance,
+        0,
+      );
+      bib.castShadow = false;
+    }
+    if (avatar.top === 'hoodie') {
+      const hood = part(sph(0.26), outfit, 0, 0.76, -0.2, person.appearance);
+      hood.scale.set(1.2, 0.7, 0.6);
+    }
+    if (avatar.top === 'cape') {
+      const cape = part(
+        new THREE.ConeGeometry(0.39, 0.65, 12),
+        outfit,
+        0,
+        0.42,
+        -0.2,
+        person.appearance,
+      );
+      cape.scale.z = 0.45;
+    }
+    if (avatar.top === 'overalls') {
+      for (const side of [-1, 1])
+        part(
+          new THREE.BoxGeometry(0.06, 0.23, 0.04),
+          '#F4E5C9',
+          side * 0.13,
+          0.7,
+          0.22,
+          person.appearance,
+          0,
+        );
+    }
+  }
+
   function owl() {
     const group = new THREE.Group();
     scene.add(group);
@@ -277,7 +601,7 @@ export function createCharacters(
     beak.rotation.z = Math.PI;
     return { group, head };
   }
-  type Critter = ReturnType<typeof critter>;
+  type Critter = ReturnType<typeof critter> | Human;
   function animateWalk(
     c: Critter,
     moving: boolean,
@@ -322,5 +646,5 @@ export function createCharacters(
     c.group.rotation.y += diff * Math.min(1, dt * 12);
   }
 
-  return { critter, owl, animateWalk, faceTowards };
+  return { critter, human, applyAvatar, owl, animateWalk, faceTowards };
 }

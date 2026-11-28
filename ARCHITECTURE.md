@@ -21,6 +21,8 @@
 | `src/audio/` | Web Audio 엔진·합성 레시피·시간대 앰비언트·축제 음악 |
 | `src/world/` | `island.ts` 섬, `bend.ts` 셰이더, `timeOfDay.ts` 테마·보간, `sun.ts` 대표 시간대 좌표와 태양 계산 |
 | `src/game/` | 이벤트 로딩, 이동·캐릭터, 소문·대사·자원·요약, 진행 저장 |
+| `src/game/avatar.ts` | 사람 외형 선택지, 검증·순환·랜덤 선택 |
+| `src/ui/avatar-creator.ts` | 외형 편집과 별도 WebGL 미리보기, 종료 시 자원 정리 |
 | `src/game/bedtime.ts` | 주민 귀가·기상 상태와 지연, 장애물을 피하는 집·광장 경로 계산 |
 | `src/game/bridges/`, `src/world/bridges.ts` | 섬 쌍 날짜 장부·전역 대칭 자리 배정·소문 및 다리 모델 |
 | `src/game/festival/`, `src/world/festival.ts` | 섬별 머지 장부·축제 시간 계산과 광장 연출 |
@@ -41,6 +43,8 @@
 플레이어와 주민의 이동은 섬 장애물(그루터기와 우물 포함), 다리, 돌길을 제외한 장식으로 구성한 공통 충돌 목록을 사용한다. `movement.ts`가 원형 캐릭터 분리와 배회 목표 검증을 담당한다.
 
 주민 일정은 저장하지 않고 `timeOfDay.ts`의 밤 판정과 축제 상태에서 초기화·전환한다. `main.ts`가 문 앞 이동과 숨김, 창문 패널·점광의 0.5초 페이드를 적용한다. `bedtime.ts`의 문 응답 상태와 단계 전이가 노크·대화·귀가를 제어하며 새벽과 축제가 우선한다. 문 대화도 기존 읽음 저장 경로를 사용한다. 모델 로딩이 끝나면 KayKit 또는 폴백 창 위치를 선택한다.
+
+아바타는 `commit-village-avatar` localStorage에 저장하고 읽을 때 각 선택지를 검증한다. 데모 해시에서는 저장하지 않는다. `characters.ts`의 사람 모델은 애니메이션 객체를 유지하고 외형 메시만 교체한다.
 
 ## 데이터 흐름
 

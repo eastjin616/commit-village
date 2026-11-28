@@ -57,6 +57,8 @@ import {
 } from './game/bedtime';
 import { clearOwlPerch, owlPerch } from './world/owl';
 import { createCharacters } from './game/characters';
+import { defaultAvatar, validateAvatar, type Avatar } from './game/avatar';
+import { openAvatarCreator } from './ui/avatar-creator';
 import {
   CHARACTER_RADIUS,
   keyDirection,
@@ -93,7 +95,7 @@ import { onboarding } from './ui/onboarding';
 import { canSwitchIsland, createIslandPicker } from './ui/island-picker';
 
 async function start(): Promise<void> {
-  if (window.village) {
+  if (window.village && !location.hash) {
     const folder = await window.village.getOnboardingFolder();
     if (folder || !(await window.village.getRepos()).length)
       await onboarding(window.village, folder);
@@ -138,8 +140,41 @@ async function start(): Promise<void> {
     bridgeDemo ||
     pickerDemo ||
     festivalDemo ||
+    debugHash === '#avatar-creator' ||
+    debugHash === '#humans' ||
     debugHash === '#build-demo' ||
     debugHash === '#build-place=bench';
+  const avatarStorageKey = 'commit-village-avatar';
+  let savedAvatar: string | null = null;
+  if (!debugHash) {
+    try {
+      savedAvatar = localStorage.getItem(avatarStorageKey);
+    } catch {
+      /* Storage may be unavailable. */
+    }
+  }
+  let playerAvatar: Avatar = { ...defaultAvatar };
+  if (savedAvatar) {
+    try {
+      playerAvatar = validateAvatar(JSON.parse(savedAvatar));
+    } catch {
+      /* Use defaults for corrupt data. */
+    }
+  }
+  function saveAvatar(avatar: Avatar) {
+    if (!debugHash) {
+      try {
+        localStorage.setItem(avatarStorageKey, JSON.stringify(avatar));
+      } catch {
+        /* Storage may be unavailable. */
+      }
+    }
+  }
+  if (!debugHash && !savedAvatar) {
+    playerAvatar =
+      (await openAvatarCreator(playerAvatar, false)) ?? playerAvatar;
+    saveAvatar(playerAvatar);
+  }
   const demoNames = ['솔바람', '별빛', '구름']
     .filter((name) => name !== island.name)
     .slice(0, 2);
@@ -279,6 +314,8 @@ async function start(): Promise<void> {
       '#bridge-demo',
       '#festival-demo',
       '#picker-demo',
+      '#avatar-creator',
+      '#humans',
     ].includes(debugHash),
   );
   progress.lastVisitAt = now;
@@ -409,13 +446,9 @@ async function start(): Promise<void> {
     scene,
     () => reduceMotion.matches,
   );
-  const { critter, owl, animateWalk, faceTowards } = createCharacters(
-    scene,
-    world.mesh,
-    world.B,
-    () => reduceMotion.matches,
-  );
-  const player = critter({ color: '#FFE38A', ears: 'bear', hat: '#E4775B' });
+  const { human, applyAvatar, owl, animateWalk, faceTowards } =
+    createCharacters(scene, world.mesh, world.B, () => reduceMotion.matches);
+  const player = human(playerAvatar);
   player.group.scale.setScalar(1.05);
   player.group.position.set(emptyDemo ? -3.6 : 0, 0, emptyDemo ? 3.4 : 2);
   const labels = createLabels(camera);
@@ -446,9 +479,35 @@ async function start(): Promise<void> {
       speed: 1,
     },
   ] as const;
-  const residents = villagers.map((data) => {
-    const c = critter(data);
-    c.group.position.set(data.home[0], 0, data.home[1]);
+  const residentAvatars: Avatar[] = [
+    {
+      ...defaultAvatar,
+      hair: 'pigtails',
+      outfitColor: 'pink',
+      hairColor: 'brown',
+    },
+    {
+      ...defaultAvatar,
+      hair: 'bob',
+      outfitColor: 'blue',
+      accessory: 'glasses',
+      top: 'vest',
+    },
+    {
+      ...defaultAvatar,
+      face: 'sleepy',
+      outfitColor: 'green',
+      accessory: 'beanie',
+      hairColor: 'chestnut',
+    },
+  ];
+  const residents = villagers.map((data, index) => {
+    const c = human(residentAvatars[index] ?? defaultAvatar);
+    c.group.position.set(
+      debugHash === '#humans' ? (index - 1) * 1.4 : data.home[0],
+      0,
+      debugHash === '#humans' ? 0 : data.home[1],
+    );
     return {
       ...c,
       ...data,
@@ -515,11 +574,15 @@ async function start(): Promise<void> {
   let mode: TimeMode =
     debugHash === '#night' || owlDemo || homesDemo
       ? 'night'
-      : skyDemo
-        ? 'auto'
-        : savedMode === 'day' || savedMode === 'sunset' || savedMode === 'night'
-          ? savedMode
-          : 'auto';
+      : debugHash === '#humans'
+        ? 'day'
+        : skyDemo
+          ? 'auto'
+          : savedMode === 'day' ||
+              savedMode === 'sunset' ||
+              savedMode === 'night'
+            ? savedMode
+            : 'auto';
   const hud = createHud(() => changeTime(), island.name, loaded.sample);
   hud.setEmptyHint(emptyIslandHint(island));
   const siteLabels = (
@@ -855,6 +918,35 @@ async function start(): Promise<void> {
     panel.open();
   };
   document.body.append(buildButton);
+  const wardrobeButton = document.createElement('button');
+  wardrobeButton.className = 'btn wardrobe-button';
+  wardrobeButton.textContent = '옷장 · C';
+  let creatorOpen = false;
+  async function showWardrobe() {
+    if (
+      creatorOpen ||
+      panel.isOpen() ||
+      placement ||
+      dialog.isOpen() ||
+      recap.isOpen() ||
+      document.getElementById('onboarding')
+    )
+      return;
+    creatorOpen = true;
+    keys.clear();
+    target = null;
+    const result = await openAvatarCreator(playerAvatar, true);
+    if (result) {
+      playerAvatar = result;
+      applyAvatar(player, result);
+      saveAvatar(result);
+    }
+    creatorOpen = false;
+  }
+  wardrobeButton.onclick = () => {
+    void showWardrobe();
+  };
+  document.body.append(wardrobeButton);
   const soundButton = document.createElement('button');
   soundButton.type = 'button';
   soundButton.className = 'btn sound-button';
@@ -1217,12 +1309,13 @@ async function start(): Promise<void> {
   });
   if (pickerDemo) picker.open();
   let target: THREE.Vector3 | null = null;
+  if (debugHash === '#avatar-creator') void showWardrobe();
   if (debugHash === '#build-place=bench') {
     point = { x: 1, z: 3 };
     beginPlacement('bench');
   }
   window.addEventListener('keydown', (event) => {
-    if (picker.isOpen() || picker.contains(event.target)) return;
+    if (creatorOpen || picker.isOpen() || picker.contains(event.target)) return;
     if (
       event.target instanceof HTMLElement &&
       (event.target.matches('input, textarea, select') ||
@@ -1287,6 +1380,10 @@ async function start(): Promise<void> {
       toggleSound();
       return;
     }
+    if (key === 'c' && !event.repeat) {
+      void showWardrobe();
+      return;
+    }
     if (key === 'b' && !event.repeat) {
       if (panel.isOpen()) panel.close();
       else {
@@ -1339,7 +1436,8 @@ async function start(): Promise<void> {
       event.detail > 0 &&
       event.target instanceof Element &&
       event.target.closest('button') &&
-      !picker.isOpen()
+      !picker.isOpen() &&
+      !creatorOpen
     ) {
       document.body.focus({ preventScroll: true });
     }
@@ -1500,7 +1598,7 @@ async function start(): Promise<void> {
     }
     festivalVisual.update(clock.elapsedTime, time === 'night');
     const input =
-      recap.isOpen() || panel.isOpen() || placement
+      creatorOpen || recap.isOpen() || panel.isOpen() || placement
         ? { x: 0, z: 0 }
         : keyDirection(keys);
     if (
@@ -1689,6 +1787,11 @@ async function start(): Promise<void> {
       v.glow = v.bedtime === 'inside' ? Math.min(1, v.glow + dt * 2) : 0;
       home.setGlow(v.glow);
       if (v.bedtime === 'inside') continue;
+      if (debugHash === '#humans') {
+        animateWalk(v, false, dt);
+        labels.update(v.label, v.group.position.clone().setY(2.5));
+        continue;
+      }
       const walkTo = (destination: THREE.Vector3): boolean => {
         if (v.group.position.distanceTo(destination) < 0.3) {
           v.routeGoal = '';

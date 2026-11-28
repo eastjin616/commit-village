@@ -74,11 +74,11 @@ npm run check
 
 `npm run desktop:build`는 설치 파일 없이 데스크톱 번들을 만든다. 웹 개발 서버는 `npm run dev`, CLI는 `npm run cv -- add <경로>` 및 `npm run cv -- sync`로 사용할 수 있다. 설정은 CLI와 공유하며 `CV_HOME`으로 위치를 바꿀 수 있다.
 
-개발 서버와 로컬 preview(데스크톱은 `CV_HASH`)에서 `#play`, `#talk=momo`, `#night`, `#night-homes`, `#night-homes=walk`, `#sky=06:20`, `#owl-demo`, `#build`, `#build-decor`, `#build-demo`, `#build-place=bench`, `#bridge-demo`, `#festival-demo`, `#picker-demo`, `#empty-island`, `#zoom=1.6` 같은 검증용 해시를 쓸 수 있다. 목록은 [ARCHITECTURE.md](ARCHITECTURE.md).
+개발 서버와 로컬 preview(데스크톱은 `CV_HASH`)에서 `#play`, `#talk=momo`, `#night`, `#night-homes`, `#night-homes=walk`, `#avatar-creator`, `#humans`, `#sky=06:20`, `#owl-demo`, `#build`, `#build-decor`, `#build-demo`, `#build-place=bench`, `#bridge-demo`, `#festival-demo`, `#picker-demo`, `#empty-island`, `#zoom=1.6` 같은 검증용 해시를 쓸 수 있다. 목록은 [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## 조작법
 
-WASD 또는 방향키로 걷고, 스페이스로 점프하며, E 또는 탭으로 상호작용한다. B는 건설, T는 자동 → 낮 고정 → 노을 고정 → 밤 고정 순환, M은 소리 켜기·끄기다. 핀치 또는 휠로 확대·축소하고, `=`/`+`로 확대, `-`로 축소, `0`으로 기본 배율로 돌아간다. 섬이 둘 이상이면 숫자키로 섬을 이동한다. 한글 입력 상태에서도 게임 단축키를 사용할 수 있다.
+WASD 또는 방향키로 걷고, 스페이스로 점프하며, E 또는 탭으로 상호작용한다. B는 건설, C는 옷장, T는 자동 → 낮 고정 → 노을 고정 → 밤 고정 순환, M은 소리 켜기·끄기다. 핀치 또는 휠로 확대·축소하고, `=`/`+`로 확대, `-`로 축소, `0`으로 기본 배율로 돌아간다. 섬이 둘 이상이면 숫자키로 섬을 이동한다. 한글 입력 상태에서도 게임 단축키를 사용할 수 있다.
 
 ## 설치 파일
 

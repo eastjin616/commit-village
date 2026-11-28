@@ -664,3 +664,105 @@ button,
   position: static;
   min-height: 40px;
 }
+.wardrobe-button {
+  top: 136px;
+}
+#avatar-creator {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(46 42 38 / 55%);
+  box-sizing: border-box;
+  touch-action: auto;
+}
+.avatar-card {
+  width: min(900px, 100%);
+  max-height: 100%;
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 20px;
+}
+.avatar-card h2 {
+  margin: 0 0 16px;
+}
+.avatar-content {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(330px, 1.3fr);
+  gap: 20px;
+}
+.avatar-preview {
+  display: grid;
+  place-items: center;
+  background: #e5f0dd;
+  border-radius: 12px;
+}
+.avatar-preview canvas {
+  width: min(100%, 280px);
+  height: auto;
+}
+.avatar-rows {
+  display: grid;
+  gap: 4px;
+}
+.avatar-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+}
+.avatar-row[data-selected='true'] {
+  border-color: #3a6fd8;
+}
+.avatar-choices {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.avatar-choices .btn,
+.avatar-footer .btn {
+  position: static;
+  min-height: 36px;
+  padding: 0 10px;
+  border-width: 2px;
+  box-shadow: 0 2px 0 #2e2a26;
+}
+.avatar-swatch {
+  width: 27px;
+  height: 27px;
+  border: 2px solid #2e2a26;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.avatar-swatch[aria-pressed='true'] {
+  outline: 3px solid #3a6fd8;
+  outline-offset: 2px;
+}
+.avatar-swatch:focus-visible {
+  outline: 3px solid #3a6fd8;
+  outline-offset: 3px;
+}
+.avatar-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+@media (max-width: 560px) {
+  .avatar-content {
+    grid-template-columns: 1fr;
+  }
+  .avatar-preview canvas {
+    max-width: 170px;
+  }
+  .avatar-card {
+    padding: 12px;
+  }
+}
