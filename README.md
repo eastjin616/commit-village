@@ -74,7 +74,7 @@ npm run check
 
 `npm run desktop:build`는 설치 파일 없이 데스크톱 번들을 만든다. 웹 개발 서버는 `npm run dev`, CLI는 `npm run cv -- add <경로>` 및 `npm run cv -- sync`로 사용할 수 있다. 설정은 CLI와 공유하며 `CV_HOME`으로 위치를 바꿀 수 있다.
 
-개발 서버와 로컬 preview(데스크톱은 `CV_HASH`)에서 `#play`, `#talk=momo`, `#night`, `#night-homes`, `#night-homes=walk`, `#sky=06:20`, `#owl-demo`, `#build`, `#build-decor`, `#build-demo`, `#build-place=bench`, `#bridge-demo`, `#festival-demo`, `#picker-demo`, `#zoom=1.6` 같은 검증용 해시를 쓸 수 있다. 목록은 [ARCHITECTURE.md](ARCHITECTURE.md).
+개발 서버와 로컬 preview(데스크톱은 `CV_HASH`)에서 `#play`, `#talk=momo`, `#night`, `#night-homes`, `#night-homes=walk`, `#sky=06:20`, `#owl-demo`, `#build`, `#build-decor`, `#build-demo`, `#build-place=bench`, `#bridge-demo`, `#festival-demo`, `#picker-demo`, `#empty-island`, `#zoom=1.6` 같은 검증용 해시를 쓸 수 있다. 목록은 [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## 조작법
 

@@ -66,6 +66,7 @@ import {
 } from './game/movement';
 import { createLabels, homeLabel, residentLabel } from './ui/labels';
 import { createHud } from './ui/hud';
+import { emptyIslandHint, siteLabel } from './ui/island-hints';
 import { loadEvents } from './game/events-loader';
 import { knownRumors } from './game/rumors';
 import {
@@ -77,6 +78,7 @@ import {
   removeDecoration,
   validPlacement,
   landmarkDefinitions,
+  type Landmark,
   type Construction,
   type DecorationKind,
   type Rotation,
@@ -113,6 +115,7 @@ async function start(): Promise<void> {
     ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
       ? location.hash
       : '';
+  const emptyDemo = debugHash === '#empty-island';
   const zoomDemo = debugHash === '#zoom=1.6';
   const pickerDemo = debugHash === '#picker-demo';
   const bridgeDemo = debugHash === '#bridge-demo';
@@ -126,6 +129,7 @@ async function start(): Promise<void> {
     debugHash === '#night-homes' ||
     debugHash === '#night-homes=walk';
   const demo =
+    emptyDemo ||
     zoomDemo ||
     skyDemo ||
     owlDemo ||
@@ -153,6 +157,10 @@ async function start(): Promise<void> {
       '아주 길고 아름다운 이름을 가진 작은 섬마을과 반짝이는 바다 건너 숲속의 이야기',
     ].map((name) => ({ ...island, name, events: [] }));
     island = allIslands[0] ?? island;
+  }
+  if (emptyDemo) {
+    island = { ...island, events: [], idleDays: 63 };
+    allIslands = [island];
   }
   const sound = createSound(
     debugHash === '#night' || homesDemo ? 'night' : 'day',
@@ -218,7 +226,7 @@ async function start(): Promise<void> {
   let missingPlaza = false;
   let pendingMerges = startupRecent;
   const startupPlazaComplete = receive(construction, island.events);
-  if (demo && !zoomDemo && !bridgeDemo && !pickerDemo) {
+  if (demo && !zoomDemo && !bridgeDemo && !pickerDemo && !emptyDemo) {
     if (debugHash === '#build-place=bench')
       receiveEvents(
         construction,
@@ -257,6 +265,7 @@ async function start(): Promise<void> {
     now,
     [
       '#play',
+      '#empty-island',
       ...(zoomDemo ? [debugHash] : []),
       '#talk=momo',
       '#night',
@@ -408,7 +417,7 @@ async function start(): Promise<void> {
   );
   const player = critter({ color: '#FFE38A', ears: 'bear', hat: '#E4775B' });
   player.group.scale.setScalar(1.05);
-  player.group.position.set(0, 0, 2);
+  player.group.position.set(emptyDemo ? -3.6 : 0, 0, emptyDemo ? 3.4 : 2);
   const labels = createLabels(camera);
   const villagers = [
     {
@@ -512,6 +521,42 @@ async function start(): Promise<void> {
           ? savedMode
           : 'auto';
   const hud = createHud(() => changeTime(), island.name, loaded.sample);
+  hud.setEmptyHint(emptyIslandHint(island));
+  const siteLabels = (
+    ['workshop', 'library', 'lighthouse', 'plaza'] as const
+  ).map((id: Landmark) => ({ id, label: labels.create('', true) }));
+  const emptyCard = document.createElement('section');
+  emptyCard.id = 'empty-island-card';
+  emptyCard.className = 'panel';
+  emptyCard.hidden = true;
+  emptyCard.innerHTML =
+    '<strong>커밋하면 마을이 자라요</strong><p>feat는 공방, fix는 벌레 잡기처럼 커밋 종류마다 마을에 일이 생겨요.</p>';
+  const closeEmptyCard = document.createElement('button');
+  closeEmptyCard.type = 'button';
+  closeEmptyCard.className = 'btn';
+  closeEmptyCard.textContent = '닫기';
+  emptyCard.append(closeEmptyCard);
+  document.body.append(emptyCard);
+  let hintSeen = false;
+  try {
+    hintSeen =
+      !emptyDemo &&
+      localStorage.getItem('commit-village-empty-hint-seen') === '1';
+  } catch {
+    /* 저장소를 사용할 수 없어도 안내한다. */
+  }
+  function dismissEmptyCard() {
+    emptyCard.hidden = true;
+    hintSeen = true;
+    if (!emptyDemo) {
+      try {
+        localStorage.setItem('commit-village-empty-hint-seen', '1');
+      } catch {
+        /* 저장 실패는 게임을 막지 않는다. */
+      }
+    }
+  }
+  closeEmptyCard.addEventListener('click', dismissEmptyCard);
   const bonus = () =>
     progress.caughtBugs.filter((id) => id.startsWith(`${island.name}:`)).length;
   const updateResources = () => {
@@ -840,6 +885,7 @@ async function start(): Promise<void> {
     }
     island = next;
     hud.setIsland(island.name);
+    hud.setEmptyHint(emptyIslandHint(island));
     dialog.setIsland(island.name);
     construction = loadConstruction(storage, island.name, []);
     clearOwlPerch(construction, [...world.obstacles, ...bridgeObstacles]);
@@ -1183,6 +1229,21 @@ async function start(): Promise<void> {
     )
       return;
     const key = gameKey(event);
+    if (
+      !emptyCard.hidden &&
+      (event.key === 'Escape' ||
+        [
+          'w',
+          'a',
+          's',
+          'd',
+          'arrowup',
+          'arrowdown',
+          'arrowleft',
+          'arrowright',
+        ].includes(key ?? ''))
+    )
+      dismissEmptyCard();
     if (!key) return;
     if (['zoomIn', 'zoomOut', 'zoomReset'].includes(key)) {
       event.preventDefault();
@@ -1828,6 +1889,26 @@ async function start(): Promise<void> {
             ? `${nearby.name}네 집 문 두드리기 · E / 탭`
             : `${nearby.name}와 이야기하기 · E / 탭`
           : '벌레 잡기 · E / 탭';
+    emptyCard.hidden =
+      hintSeen ||
+      !emptyIslandHint(island) ||
+      dialog.isOpen() ||
+      recap.isOpen() ||
+      document.getElementById('onboarding') !== null;
+    for (const site of siteLabels) {
+      const pos = world.landmarkPosition(site.id);
+      const text = siteLabel(construction, site.id, bonus());
+      const near =
+        Math.hypot(
+          pos.x - player.group.position.x,
+          pos.z - player.group.position.z,
+        ) < 3;
+      site.label.hidden = !near || text === null;
+      if (near && text !== null) {
+        site.label.textContent = text;
+        labels.update(site.label, temp.copy(pos).setY(2.5));
+      }
+    }
     for (const entry of bridgeLabels) labels.update(entry.label, entry.pos);
     for (const p of places) {
       const resident = residents.find((v) => p.text === `${v.name}네 집`);

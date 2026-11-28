@@ -545,16 +545,16 @@ export function createIsland(scene: THREE.Scene) {
       );
     useModel('scaffold', scaffold);
     const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 128;
+    canvas.width = 512;
+    canvas.height = 256;
     const context = canvas.getContext('2d');
     if (context) {
       context.fillStyle = '#E9C9A0';
-      context.fillRect(0, 0, 256, 128);
+      context.fillRect(0, 0, 512, 256);
       context.fillStyle = '#2E2A26';
       context.textAlign = 'center';
-      context.font = 'bold 34px sans-serif';
-      context.fillText('공사 예정지', 128, 76);
+      context.font = 'bold 68px sans-serif';
+      context.fillText('공사 예정지', 256, 152);
       const texture = new THREE.CanvasTexture(canvas);
       const label = new THREE.Sprite(
         new THREE.SpriteMaterial({ map: texture }),
@@ -657,6 +657,7 @@ export function createIsland(scene: THREE.Scene) {
   return {
     obstacles,
     landmarkModel: (id: Landmark) => sites[id].model,
+    landmarkPosition: (id: Landmark) => sites[id].model.position,
     setLandmarks,
     places,
     homes,

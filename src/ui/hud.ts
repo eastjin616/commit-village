@@ -20,7 +20,10 @@ export function createHud(onTime: () => void, island: string, sample: boolean) {
   clock.append(icon);
   const clockText = document.createElement('span');
   clock.append(clockText);
-  hud.append(name, clock, resource);
+  const emptyHint = document.createElement('span');
+  emptyHint.className = 'date';
+  emptyHint.hidden = true;
+  hud.append(name, clock, resource, emptyHint);
   const button = document.createElement('button');
   button.className = 'btn';
   button.type = 'button';
@@ -34,6 +37,10 @@ export function createHud(onTime: () => void, island: string, sample: boolean) {
   hint.textContent = hintText;
   document.body.append(hud, button, hint);
   return {
+    setEmptyHint(text: string | null) {
+      emptyHint.textContent = text ?? '';
+      emptyHint.hidden = text === null;
+    },
     setIslandShortcutVisible(visible: boolean) {
       hint.textContent = hintText + (visible ? ' · 1~9 섬 이동' : '');
     },

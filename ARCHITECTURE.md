@@ -75,6 +75,7 @@
 - `cv-bridges`: 버전 1 전역 쌍 장부. 키는 정렬된 두 섬 이름을 담은 JSON 배열 문자열이며 날짜 목록, 소문 생성 여부와 완료 시각을 저장한다. 손상되면 빈 장부를 사용한다. 등록 해제된 쌍도 보존한다. 활성 섬 쌍은 날짜 수 내림차순과 쌍 키 오름차순으로 정렬해 양쪽에 자리가 있을 때만 배정하며 각 섬의 채택 순서가 자리 번호다.
 - `commit-village-time-mode`: `auto`, `day`, `sunset`, `night` 중 선택한 하늘 모드. 기본은 `auto`이며 데모 해시에서는 저장하지 않는다.
 - `commit-village-sound`: 음소거와 마스터 볼륨 (`muted`, `volume`); 저장 실패 시 기본값을 사용한다.
+- `commit-village-empty-hint-seen`: 빈 섬 안내 카드를 닫았는지 저장한다. `#empty-island`에서는 저장하지 않는다.
 - `commit-village-zoom`: 카메라 거리 배율(0.6–1.8). 기본값은 1이며 데모 해시에서는 저장하지 않는다.
 - `cv-selected-island`: 선택한 섬 이름 문자열. 여러 섬일 때 선택을 저장한다.
 
@@ -109,6 +110,7 @@ Electron 창은 `contextIsolation: true`, `nodeIntegration: false`, `sandbox: tr
 | `#build-demo` | 저장하지 않는 장식·공사·완성 데모와 건설 패널 |
 | `#festival-demo` | 저장하지 않는 완성 광장과 진행 중 축제 |
 | `#picker-demo` | 저장하지 않는 가상 섬 네 개와 열린 섬 선택기 |
+| `#empty-island` | 최근 커밋이 없는 섬과 공방 예정지 안내 데모 (저장하지 않음) |
 | `#bridge-demo` | 저장하지 않는 완성 다리와 2/3 공사 다리 데모 |
 | `#build-place=bench` | 저장하지 않는 데모에서 벤치 배치 모드와 가능한 고스트 표시 |
 
