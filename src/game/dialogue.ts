@@ -9,10 +9,28 @@ const subjects: Record<EventType, string> = {
   chore: '마을을 돌봤대',
   other: '새로운 일이 있었대',
 };
+export function joinSentences(...fragments: string[]): string {
+  return fragments
+    .map((fragment) =>
+      fragment
+        .trim()
+        .replace(/\s+/g, ' ')
+        .replace(/([.!?])[.!?]+$/u, '$1'),
+    )
+    .filter(Boolean)
+    .map((fragment) => (/[.!?…]$/u.test(fragment) ? fragment : `${fragment}.`))
+    .join(' ');
+}
+export function naturalTime(date: Date): string {
+  const hour = date.getHours();
+  const period =
+    hour < 6 ? '새벽' : hour < 12 ? '오전' : hour < 18 ? '오후' : '밤';
+  return `${period} ${hour % 12 || 12}시쯤`;
+}
 const voices: Record<Personality, (subject: string) => string> = {
-  chatty: (s) => `들었어? ${s}! 정말 궁금하지?`,
-  careful: (s) => `${s}. 꼼꼼하게 살펴봐야겠어.`,
-  lazy: (s) => `${s}. 느긋하게 구경하자.`,
+  chatty: (s) => joinSentences('들었어?', s, '정말 궁금하지?'),
+  careful: (s) => joinSentences(s, '꼼꼼하게 살펴봐야겠어.'),
+  lazy: (s) => joinSentences(s, '느긋하게 구경하자.'),
 };
 export function safeText(value: string): string {
   return value
@@ -30,12 +48,18 @@ export function dialogue(
 ): string {
   const keyword = safeText(event.keyword.trim()).slice(0, 30);
   let subject = subjects[event.type];
-  if (event.kind === 'bridge' && event.build)
-    return voices[personality](
-      `${safeText(event.build).slice(0, 30)}섬과 다리가 이어졌대`,
-    );
-  if (event.kind === 'build' && event.build)
-    return voices[personality](`새 ${safeText(event.build)}이 완성됐대`);
+  if ((event.kind === 'bridge' || event.kind === 'build') && event.build) {
+    const subject =
+      event.kind === 'bridge'
+        ? `${safeText(event.build).slice(0, 30)}섬과 다리가 이어졌대`
+        : `${safeText(event.build).slice(0, 30)} 건물이 완성됐대`;
+    const lines: Record<Personality, string> = {
+      chatty: `${subject}! 함께 보러 가자!`,
+      careful: `${subject}. 한번 살펴봐야겠어.`,
+      lazy: `${subject}. 천천히 구경하자.`,
+    };
+    return lines[personality];
+  }
   if (event.tags.includes('merge'))
     subject = '함께 만든 일을 합쳐서 축제가 열린대';
   else if (event.tags.includes('big'))
@@ -48,20 +72,31 @@ export function dialogue(
     (hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0,
     0,
   );
-  const time = new Date(event.at).toLocaleTimeString('ko-KR', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
   const context = keyword
-    ? [`‘${keyword}’ 소식이야. `, `‘${keyword}’에 관한 이야기야. `]
-    : ['', '마을에 소식이 있어. '];
-  const suffix = seed % 2 ? ` ${time}에 있었던 일이래.` : '';
+    ? [`‘${keyword}’ 소식이야.`, `‘${keyword}’에 관한 이야기야.`]
+    : ['', '마을에 소식이 있어.'];
+  const time = seed % 2 ? `${naturalTime(new Date(event.at))} ` : '';
   return voices[personality](
-    `${context[seed % context.length]}${subject}${suffix}`,
+    joinSentences(context[seed % context.length] ?? '', `${time}${subject}`),
   );
 }
+export function idleDuration(days: number): string {
+  const count = Math.max(0, Math.floor(days));
+  if (count >= 60) {
+    const months = Math.floor(count / 30);
+    return months === 2 ? '두 달' : `${months}개월`;
+  }
+  if (count >= 7) return `${Math.floor(count / 7)}주`;
+  return `${count}일`;
+}
 export function idleDialogue(personality: Personality, days: number): string {
-  return voices[personality](`${days}일 동안 조용했어. 보고 싶었어`);
+  const duration = idleDuration(days);
+  const lines: Record<Personality, string> = {
+    chatty: `${duration} 동안 조용했잖아! 보고 싶었어.`,
+    careful: `${duration} 동안 조용했네. 잘 지냈어?`,
+    lazy: `${duration}… 느긋하게 기다렸어.`,
+  };
+  return lines[personality];
 }
 export function festivalDialogue(
   personality: Personality,
@@ -86,9 +121,9 @@ export function festivalDialogue(
 
 export function sleepyDialogue(personality: Personality, line: string): string {
   const greetings: Record<Personality, string> = {
-    chatty: '(하품) 이 시간에? 그래도 이야기할래! ',
-    careful: '(하품) 무슨 일인지 차근차근 말해줄게. ',
-    lazy: '(하품) 잠깐 졸고 있었어. ',
+    chatty: '(하품) ',
+    careful: '(하품) ',
+    lazy: '(하품) ',
   };
   return greetings[personality] + line;
 }

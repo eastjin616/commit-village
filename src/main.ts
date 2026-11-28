@@ -48,6 +48,9 @@ import { owlEvent } from './game/owl';
 import {
   initialBedtime,
   updateBedtime,
+  doorAnswerPoint,
+  updateDoorPhase,
+  type DoorPhase,
   homeRoute,
   type BedtimeState,
 } from './game/bedtime';
@@ -115,8 +118,12 @@ async function start(): Promise<void> {
   const festivalDemo = debugHash === '#festival-demo';
   const skyDemo = /^#sky=(?:[01]\d|2[0-3]):[0-5]\d$/.test(debugHash);
   const owlDemo = debugHash === '#owl-demo';
+  const knockDemo = debugHash === '#knock-demo';
+  let knockDemoStarted = false;
   const homesDemo =
-    debugHash === '#night-homes' || debugHash === '#night-homes=walk';
+    knockDemo ||
+    debugHash === '#night-homes' ||
+    debugHash === '#night-homes=walk';
   const demo =
     zoomDemo ||
     skyDemo ||
@@ -526,6 +533,59 @@ async function start(): Promise<void> {
   let bedtimeNight: boolean | null = null;
   let bedtimeChanged = performance.now();
   let bedtimeFestival = false;
+  let doorSequence: {
+    resident: (typeof residents)[number];
+    phase: DoorPhase;
+    startedAt: number;
+    front: THREE.Vector3;
+    opened: boolean;
+  } | null = null;
+  const sleepLabel = labels.create('zZ');
+  sleepLabel.hidden = true;
+  const doorLight = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.32, 1.3),
+    new THREE.MeshBasicMaterial({
+      color: 0xffd27a,
+      transparent: true,
+      opacity: 0.8,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+  );
+  doorLight.visible = false;
+  scene.add(doorLight);
+  function startDoor(resident: (typeof residents)[number]) {
+    const home = world.homes[residents.indexOf(resident)];
+    if (!home || doorSequence) return;
+    talking = resident;
+    talkingAtDoor = true;
+    resident.bedtime = 'answeringDoor';
+    resident.group.position.copy(home.door);
+    doorLight.position.copy(home.door).add(new THREE.Vector3(0, 0.7, 0.05));
+    const front = doorAnswerPoint(home.door, player.group.position);
+    doorSequence = {
+      resident,
+      phase: 'opening',
+      startedAt: performance.now(),
+      front: new THREE.Vector3(front.x, 0, front.z),
+      opened: false,
+    };
+    sound.play('knock');
+  }
+  function openResidentDialog(
+    resident: (typeof residents)[number],
+    sleepy: boolean,
+  ) {
+    dialog.open(
+      resident.name,
+      resident.personality,
+      rumors[resident.name] ?? [],
+      island.idleDays ?? 0,
+      festival ? 'festival' : missingPlaza ? 'missing-plaza' : null,
+      sleepy,
+    );
+    missingPlaza = false;
+  }
   const dialog = createDialog(
     island.name,
     (id) => {
@@ -877,7 +937,8 @@ async function start(): Promise<void> {
     }
   }
   function interact() {
-    if (recap.isOpen() || placement) return;
+    if (recap.isOpen() || placement || (doorSequence && !dialog.isOpen()))
+      return;
     if (dialog.isOpen()) {
       dialog.advance();
       return;
@@ -906,17 +967,12 @@ async function start(): Promise<void> {
             v.group.position.distanceTo(player.group.position) < 2.2;
     });
     if (nearResident) {
-      talking = nearResident;
-      talkingAtDoor = nearResident.bedtime === 'inside';
-      dialog.open(
-        nearResident.name,
-        nearResident.personality,
-        rumors[nearResident.name] ?? [],
-        island.idleDays ?? 0,
-        festival ? 'festival' : missingPlaza ? 'missing-plaza' : null,
-        talkingAtDoor,
-      );
-      missingPlaza = false;
+      if (nearResident.bedtime === 'inside') startDoor(nearResident);
+      else {
+        talking = nearResident;
+        talkingAtDoor = false;
+        openResidentDialog(nearResident, false);
+      }
       return;
     }
     const bug = bugs.find(
@@ -1037,6 +1093,14 @@ async function start(): Promise<void> {
         performance.now() - (debugHash === '#night-homes=walk' ? 30000 : 0);
     } else if (dark !== bedtimeNight) bedtimeChanged = performance.now();
     bedtimeNight = dark;
+    if (knockDemo && !knockDemoStarted && residents[0]?.bedtime === 'inside') {
+      const home = world.homes[0];
+      if (home) {
+        player.group.position.copy(home.door).add(new THREE.Vector3(1.5, 0, 2));
+        knockDemoStarted = true;
+        startDoor(residents[0]);
+      }
+    }
     transitionFrom = currentTheme;
     targetTheme = target;
     transitionStarted = performance.now();
@@ -1368,13 +1432,11 @@ async function start(): Promise<void> {
     if (
       talking &&
       (talkingAtDoor
-        ? (world.homes[residents.indexOf(talking)]?.door.distanceTo(
-            player.group.position,
-          ) ?? Infinity)
+        ? (doorSequence?.front.distanceTo(player.group.position) ?? Infinity)
         : talking.group.position.distanceTo(player.group.position)) > 2.8
     ) {
       dialog.close();
-      talking = null;
+      if (!doorSequence) talking = null;
     }
     if (
       talkingOwl &&
@@ -1420,7 +1482,12 @@ async function start(): Promise<void> {
     for (const [index, v] of residents.entries()) {
       const home = world.homes[index];
       if (!home) continue;
-      if (festival || talking !== v || !dialog.isOpen()) {
+      if (
+        v.bedtime === 'answeringDoor' ||
+        festival ||
+        talking !== v ||
+        !dialog.isOpen()
+      ) {
         const previous = v.bedtime;
         v.bedtime = updateBedtime(
           v.bedtime,
@@ -1432,6 +1499,100 @@ async function start(): Promise<void> {
         if (previous !== v.bedtime) v.routeGoal = '';
         if (previous === 'inside' && v.bedtime === 'comingOut')
           v.group.position.copy(home.door);
+      }
+      if (doorSequence?.resident === v) {
+        const sequence = doorSequence;
+        if (v.bedtime !== 'answeringDoor') {
+          doorLight.visible = false;
+          sleepLabel.hidden = true;
+          v.body.scale.set(1, 1, 1);
+          v.head.rotation.x = 0;
+          v.eyes.forEach((eye) => {
+            eye.scale.y = 1;
+          });
+          doorSequence = null;
+          talkingAtDoor = false;
+        } else {
+          const elapsed = (performance.now() - sequence.startedAt) / 1000;
+          const tooFar = sequence.front.distanceTo(player.group.position) > 2.8;
+          const closed = (sequence.opened && !dialog.isOpen()) || tooFar;
+          if (tooFar && !sequence.opened) {
+            sequence.phase = 'talking';
+            sequence.opened = true;
+          }
+          const next = updateDoorPhase(
+            sequence.phase,
+            elapsed,
+            closed,
+            reduceMotion.matches,
+          );
+          if (next !== sequence.phase) {
+            sequence.phase = next;
+            sequence.startedAt = performance.now();
+            if (next === 'yawning') v.group.position.copy(sequence.front);
+          }
+          const front = sequence.front;
+          doorLight.visible =
+            sequence.phase === 'opening' && !reduceMotion.matches;
+          v.group.visible = sequence.phase !== 'opening';
+          v.label.hidden = !v.group.visible;
+          v.glow = Math.min(1, v.glow + dt * 2);
+          home.setGlow(v.glow);
+          if (sequence.phase === 'walkingOut')
+            v.group.position.lerpVectors(
+              home.door,
+              front,
+              Math.min(1, elapsed / 0.8),
+            );
+          if (sequence.phase === 'walkingHome')
+            v.group.position.lerpVectors(
+              front,
+              home.door,
+              Math.min(1, elapsed / 0.8),
+            );
+          if (sequence.phase === 'talking' && !sequence.opened) {
+            v.group.position.copy(front);
+            sequence.opened = true;
+            openResidentDialog(v, true);
+          }
+          animateWalk(
+            v,
+            sequence.phase === 'walkingOut' || sequence.phase === 'walkingHome',
+            dt,
+          );
+          faceTowards(
+            v,
+            player.group.position.x - v.group.position.x,
+            player.group.position.z - v.group.position.z,
+            sequence.phase === 'yawning' || sequence.phase === 'talking'
+              ? 1
+              : dt,
+          );
+          sleepLabel.hidden = sequence.phase !== 'yawning';
+          if (sequence.phase === 'yawning') {
+            const wave = Math.sin(Math.PI * Math.min(1, elapsed));
+            v.body.scale.y = 1 + wave * 0.18;
+            v.head.rotation.x = -wave * 0.2;
+            v.eyes.forEach((eye) => {
+              eye.scale.y = 0.12;
+            });
+            sleepLabel.style.opacity = String(1 - elapsed);
+            labels.update(
+              sleepLabel,
+              v.group.position.clone().setY(2.5 + elapsed * 0.5),
+            );
+          } else v.head.rotation.x = 0;
+          if (sequence.phase === 'farewell' && v.hop <= 0) v.hop = 0.35;
+          if (sequence.phase === 'done') {
+            v.bedtime = 'inside';
+            v.group.visible = false;
+            sleepLabel.hidden = true;
+            doorSequence = null;
+            talking = null;
+            talkingAtDoor = false;
+          }
+          continue;
+        }
       }
       v.group.visible = v.bedtime !== 'inside';
       v.label.hidden = !v.group.visible;
@@ -1571,17 +1732,18 @@ async function start(): Promise<void> {
         }
       }
     }
+    const separationResidents = residents.filter(
+      (v) => v.group.visible && v.bedtime !== 'answeringDoor',
+    );
     const separated = separateCharacters(
       player.group.position,
-      residents.filter((v) => v.group.visible).map((v) => v.group.position),
+      separationResidents.map((v) => v.group.position),
       obstacles,
     );
     Object.assign(player.group.position, separated.player);
-    residents
-      .filter((v) => v.group.visible)
-      .forEach((v, index) =>
-        Object.assign(v.group.position, separated.residents[index]),
-      );
+    separationResidents.forEach((v, index) =>
+      Object.assign(v.group.position, separated.residents[index]),
+    );
     if (!reduceMotion.matches) {
       const s = 1 + Math.sin(clock.elapsedTime * 1.2) * 0.012;
       world.foam.scale.set(s, 1, s);

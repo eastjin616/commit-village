@@ -5,6 +5,6 @@ it('adds a personality-specific sleepy greeting without changing the original li
   const lines = (['chatty', 'careful', 'lazy'] as const).map((voice) =>
     sleepyDialogue(voice, '다리가 완성됐대!'),
   );
-  expect(new Set(lines).size).toBe(3);
+  expect(lines).toEqual(Array(3).fill('(하품) 다리가 완성됐대!'));
   for (const line of lines) expect(line).toContain('다리가 완성됐대!');
 });

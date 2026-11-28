@@ -1,6 +1,7 @@
 import type { TimeOfDay } from '../world/timeOfDay';
 
 export const recipes = {
+  knock: [160, 130],
   step: [180],
   jump: [330, 440],
   bug: [660, 880],

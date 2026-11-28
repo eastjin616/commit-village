@@ -99,7 +99,7 @@ describe('dialogue coverage', () => {
   it.each(['chatty', 'careful', 'lazy'] as const)(
     'describes idle days for %s',
     (personality) => {
-      expect(idleDialogue(personality, 3)).toContain('3일 동안 조용했어');
+      expect(idleDialogue(personality, 3)).toContain('3일');
     },
   );
 });

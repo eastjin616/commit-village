@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { homeRoute, initialBedtime, updateBedtime } from './bedtime';
+import {
+  doorAnswerPoint,
+  homeRoute,
+  initialBedtime,
+  updateBedtime,
+} from './bedtime';
 
 describe('bedtime', () => {
   it('starts inside at night and outside by day', () => {
@@ -37,4 +42,17 @@ it('returns home after a nighttime festival and reverses a walk at dawn', () => 
   expect(updateBedtime('out', 'careful', true, false, 5)).toBe('goingHome');
   expect(updateBedtime('goingHome', 'careful', false, false, 0)).toBe('out');
   expect(updateBedtime('comingOut', 'lazy', true, false, 0)).toBe('goingHome');
+});
+
+it('places the answer point between door and player with a safe gap', () => {
+  expect(doorAnswerPoint({ x: 0, z: 0 }, { x: 0, z: 2.5 })).toEqual({
+    x: 0,
+    z: 1,
+  });
+  expect(doorAnswerPoint({ x: 0, z: 0 }, { x: 0, z: 1.5 })).toEqual({
+    x: 0,
+    z: 0,
+  });
+  const near = doorAnswerPoint({ x: 0, z: 0 }, { x: 0, z: 0.5 });
+  expect(Math.hypot(near.x, near.z - 0.5)).toBeCloseTo(1.5);
 });

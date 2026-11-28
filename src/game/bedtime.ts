@@ -1,6 +1,7 @@
 import type { Personality } from './dialogue';
 
-export type BedtimeState = 'out' | 'goingHome' | 'inside' | 'comingOut';
+export type BedtimeState =
+  'out' | 'goingHome' | 'inside' | 'comingOut' | 'answeringDoor';
 
 const homeDelay: Record<Personality, number> = {
   careful: 5,
@@ -24,6 +25,7 @@ export function updateBedtime(
   festival: boolean,
   elapsed: number,
 ): BedtimeState {
+  if (state === 'answeringDoor') return festival || !night ? 'out' : state;
   if (festival) {
     if (state === 'inside') return 'comingOut';
     if (state === 'goingHome') return 'out';
@@ -47,6 +49,19 @@ import {
   type Obstacle,
   type Point,
 } from './movement';
+
+export function doorAnswerPoint(door: Point, player: Point): Point {
+  const dx = player.x - door.x;
+  const dz = player.z - door.z;
+  const distance = Math.hypot(dx, dz);
+  const offset = Math.min(1.2, distance - 1.5);
+  return distance > 0
+    ? {
+        x: door.x + (dx / distance) * offset,
+        z: door.z + (dz / distance) * offset,
+      }
+    : { x: door.x, z: door.z - 1.5 };
+}
 
 /** A small grid search keeps a resident's route clear of buildings and decorations. */
 export function homeRoute(
@@ -128,4 +143,28 @@ export function homeRoute(
       }
   }
   return [];
+}
+
+export type DoorPhase =
+  | 'opening'
+  | 'walkingOut'
+  | 'yawning'
+  | 'talking'
+  | 'farewell'
+  | 'walkingHome'
+  | 'done';
+export function updateDoorPhase(
+  phase: DoorPhase,
+  elapsed: number,
+  closed: boolean,
+  reduced: boolean,
+): DoorPhase {
+  if (phase === 'opening' && elapsed >= (reduced ? 0 : 0.3))
+    return reduced ? 'talking' : 'walkingOut';
+  if (phase === 'walkingOut' && elapsed >= 0.8) return 'yawning';
+  if (phase === 'yawning' && elapsed >= 1) return 'talking';
+  if (phase === 'talking' && closed) return reduced ? 'done' : 'farewell';
+  if (phase === 'farewell' && elapsed >= 0.35) return 'walkingHome';
+  if (phase === 'walkingHome' && elapsed >= 0.8) return 'done';
+  return phase;
 }
