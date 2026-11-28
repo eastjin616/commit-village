@@ -439,7 +439,15 @@ export function createCharacters(
           person.head,
         );
       const arm = side < 0 ? person.armL : person.armR;
-      const sleeve = part(sph(0.11, 12, 10), outfit, 0, 0, 0, arm, 1.16);
+      const sleeve = part(
+        sph(0.11, 12, 10),
+        outfitLayers(avatar.top, outfit).sleeve,
+        0,
+        0,
+        0,
+        arm,
+        1.16,
+      );
       sleeve.scale.set(0.8, 1.25, 0.8);
       part(sph(0.08, 10, 8), skin, 0, -0.12, 0, arm);
       const foot = side < 0 ? person.footL : person.footR;
@@ -491,7 +499,8 @@ export function createCharacters(
       for (const side of [-1, 1])
         part(sph(0.14, 10, 8), outfit, side * 0.68, 0.06, 0, person.head);
     }
-    const torso = part(sph(0.34), outfit, 0, 0.5, 0, person.appearance);
+    const layers = outfitLayers(avatar.top, outfit);
+    const torso = part(sph(0.34), layers.shirt, 0, 0.5, 0, person.appearance);
     torso.scale.set(1, 0.95, 0.9);
     const bottom = part(
       avatar.bottom === 'skirt'
@@ -517,45 +526,234 @@ export function createCharacters(
         leg.scale.set(1, 1.4, 1);
       }
     }
-    if (avatar.top === 'overalls' || avatar.top === 'vest') {
-      const bib = part(
-        new THREE.BoxGeometry(0.32, 0.25, 0.06),
-        '#F4E5C9',
+    addTop(torso, avatar.top, outfit);
+  }
+  /**
+   * 몸통(torso)과 같은 구의 일부를 살짝 큰 반지름으로 덧씌워 옷 조각이 몸에 붙어 보이게 한다.
+   * three.js SphereGeometry 에서 phi=π/2 가 앞(+z), θ=0 이 위쪽이다.
+   */
+  function shell(
+    color: string,
+    radius: number,
+    phiStart: number,
+    phiLength: number,
+    thetaStart: number,
+    thetaLength: number,
+    parent: THREE.Object3D,
+  ) {
+    const piece = mesh(
+      new THREE.SphereGeometry(
+        radius,
+        24,
+        12,
+        phiStart,
+        phiLength,
+        thetaStart,
+        thetaLength,
+      ),
+      T(color),
+      0,
+      0,
+      0,
+      parent,
+    );
+    piece.castShadow = false;
+    return piece;
+  }
+  function addTop(torso: THREE.Object3D, top: Avatar['top'], outfit: string) {
+    const R = 0.34;
+    const front = Math.PI / 2;
+    const dark = shade(outfit, 0.82);
+    if (top === 'tee') {
+      // 목둘레와 밑단 라인
+      shell(
+        dark,
+        R * 1.015,
         0,
-        0.52,
-        0.29,
-        person.appearance,
-        0,
+        Math.PI * 2,
+        0.16 * Math.PI,
+        0.05 * Math.PI,
+        torso,
       );
-      bib.castShadow = false;
+      shell(
+        dark,
+        R * 1.015,
+        0,
+        Math.PI * 2,
+        0.8 * Math.PI,
+        0.05 * Math.PI,
+        torso,
+      );
     }
-    if (avatar.top === 'hoodie') {
-      const hood = part(sph(0.26), outfit, 0, 0.76, -0.2, person.appearance);
-      hood.scale.set(1.2, 0.7, 0.6);
-    }
-    if (avatar.top === 'cape') {
-      const cape = part(
-        new THREE.ConeGeometry(0.39, 0.65, 12),
+    if (top === 'hoodie') {
+      // 앞주머니, 끈, 목 뒤로 넘긴 후드
+      shell(
+        dark,
+        R * 1.03,
+        front - 0.55,
+        1.1,
+        0.55 * Math.PI,
+        0.22 * Math.PI,
+        torso,
+      );
+      for (const side of [-1, 1]) {
+        const cord = mesh(
+          new THREE.CylinderGeometry(0.012, 0.012, 0.16, 6),
+          T('#FFF8EC'),
+          side * 0.07,
+          0.17,
+          0.29,
+          torso,
+        );
+        cord.rotation.x = -0.35;
+        cord.castShadow = false;
+      }
+      const hood = part(
+        new THREE.TorusGeometry(0.2, 0.085, 10, 20),
         outfit,
         0,
-        0.42,
-        -0.2,
-        person.appearance,
+        0.3,
+        -0.08,
+        torso,
+        1.08,
       );
-      cape.scale.z = 0.45;
+      hood.rotation.x = Math.PI / 2 - 0.35;
+      hood.scale.set(1, 1.05, 1);
     }
-    if (avatar.top === 'overalls') {
-      for (const side of [-1, 1])
-        part(
-          new THREE.BoxGeometry(0.06, 0.23, 0.04),
-          '#F4E5C9',
-          side * 0.13,
-          0.7,
-          0.22,
-          person.appearance,
-          0,
+    if (top === 'overalls') {
+      // 셔츠 위에 바지와 이어진 멜빵 작업복: 아랫부분 + 앞판 + 어깨끈 + 단추
+      shell(
+        outfit,
+        R * 1.03,
+        0,
+        Math.PI * 2,
+        0.58 * Math.PI,
+        0.42 * Math.PI,
+        torso,
+      );
+      shell(
+        outfit,
+        R * 1.03,
+        front - 0.45,
+        0.9,
+        0.3 * Math.PI,
+        0.3 * Math.PI,
+        torso,
+      );
+      for (const side of [-1, 1]) {
+        shell(
+          outfit,
+          R * 1.03,
+          front + side * 0.36 - 0.07,
+          0.14,
+          0.08 * Math.PI,
+          0.24 * Math.PI,
+          torso,
         );
+        shell(
+          outfit,
+          R * 1.03,
+          front + Math.PI + side * 0.36 - 0.07,
+          0.14,
+          0.08 * Math.PI,
+          0.55 * Math.PI,
+          torso,
+        );
+        const button = mesh(
+          sph(0.025, 8, 6),
+          T('#2E2A26'),
+          side * 0.11,
+          0.14,
+          0.3,
+          torso,
+        );
+        button.castShadow = false;
+      }
     }
+    if (top === 'vest') {
+      // 셔츠 위에 앞이 V자로 트인 니트 조끼 + 짙은 밑단 고무단
+      shell(
+        outfit,
+        R * 1.03,
+        front + 0.45,
+        Math.PI * 2 - 0.9,
+        0.14 * Math.PI,
+        0.66 * Math.PI,
+        torso,
+      );
+      // 앞 트임을 아래로 갈수록 좁혀 V자로 만든다.
+      for (let step = 0; step < 10; step++) {
+        const gap = 0.9 * (1 - (step + 1) / 10);
+        const width = (0.9 - gap) / 2;
+        for (const side of [-1, 1])
+          shell(
+            outfit,
+            R * 1.03,
+            side < 0 ? front - 0.45 : front + gap / 2,
+            width,
+            (0.2 + 0.032 * step) * Math.PI,
+            0.033 * Math.PI,
+            torso,
+          );
+      }
+      shell(
+        outfit,
+        R * 1.03,
+        front - 0.45,
+        0.9,
+        0.52 * Math.PI,
+        0.28 * Math.PI,
+        torso,
+      );
+      shell(
+        dark,
+        R * 1.045,
+        0,
+        Math.PI * 2,
+        0.74 * Math.PI,
+        0.07 * Math.PI,
+        torso,
+      );
+    }
+    if (top === 'cape') {
+      // 티셔츠 위에 등 뒤로 늘어지는 망토 + 금색 여밈
+      const cape = mesh(
+        new THREE.SphereGeometry(
+          R * 1.12,
+          24,
+          14,
+          front + 0.75,
+          Math.PI * 2 - 1.5,
+          0.12 * Math.PI,
+          0.78 * Math.PI,
+        ),
+        new THREE.MeshToonMaterial({
+          color: dark,
+          side: THREE.DoubleSide,
+        }),
+        0,
+        -0.05,
+        0,
+        torso,
+      );
+      cape.scale.set(1.05, 1.3, 1.1);
+      cape.castShadow = true;
+      const clasp = mesh(sph(0.04, 10, 8), T('#E8C15A'), 0, 0.27, 0.16, torso);
+      clasp.castShadow = false;
+    }
+  }
+  function shade(color: string, amount: number): string {
+    return `#${new THREE.Color(color).multiplyScalar(amount).getHexString()}`;
+  }
+  /** 겹쳐 입는 상의(조끼·멜빵)는 안에 받쳐 입은 셔츠 색을 몸통·소매에 쓴다. */
+  function outfitLayers(top: Avatar['top'], outfit: string) {
+    const layered = top === 'overalls' || top === 'vest';
+    const shirt = layered
+      ? outfit.toUpperCase() === '#F4E5C9'
+        ? '#FFFFFF'
+        : '#F4E5C9'
+      : outfit;
+    return { shirt, sleeve: shirt };
   }
 
   function owl() {
