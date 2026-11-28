@@ -32,6 +32,7 @@
 | `src/world/decorations.ts`, `src/ui/construction.ts` | 장식 모델과 건설 패널 |
 | `src/world/thumbnails.ts` | 모델 로딩 후 완성 모델을 별도 WebGL 렌더러로 미리보기를 만들고 보이는 본체 메시의 투영 크기로 프레이밍 계산 |
 | `src/ui/island-picker.ts` | 섬 목록과 키보드 선택, 최근 30일 커밋 수 |
+| `src/game/sea-map.ts`, `src/ui/sea-map.ts` | 섬 요약·배치·방향 선택과 독립 Three.js 지도, 자원 해제 |
 | `src/ui/` | HUD·이름표·대화·요약·온보딩과 `style.css` |
 | `src/shared/` | `events.ts` 데이터 계약, `desktop.ts` preload API 타입 |
 | `core/` | `git.ts` Git 실행·동기화, `events.ts` 파싱·분류, `config.ts` 설정 |
@@ -39,6 +40,8 @@
 | `cli/` | `index.ts` add/list/remove/sync 명령 및 이벤트 JSON 출력 |
 | `scripts/check-desktop-package.mjs` | 패키지에 개인 이벤트 JSON이 포함되지 않았는지 검사 |
 | `design/`, `docs/`, `prototype/` | 시안, 기획 문서, 참고용 첫 프로토타입 |
+
+시작 시 온보딩과 캐릭터 만들기 뒤 섬이 둘 이상이면 현재 섬이 선택된 지도를 열고, 방문할 섬의 리캡을 보여준다. G 또는 지도 버튼으로 다시 열며 기존 섬 전환 함수를 사용한다. 지도는 저장된 섬별 건설·전역 다리·소문 상태를 읽고 닫을 때 렌더러와 장면 자원을 해제한다. 해시 데모는 자동 지도를 건너뛰되 `#sea-map`은 자체 여섯 섬을 표시한다.
 
 자동 하늘은 PC 시간대의 대표 도시 좌표를 사용하며, 미등록 시간대는 UTC 오프셋에서 경도를 추정한다. 위치 권한과 네트워크는 사용하지 않는다. 30초마다 및 창 복귀 시 갱신하고 테마는 1.5초 보간한다. 극야·백야에는 계절에 따른 밤·낮을 사용한다. `src/game/owl.ts`는 현재 섬의 최근 7일 커밋과 하늘을 판정한다. `src/world/owl.ts`의 그루터기 자리는 부엉이 출현 여부와 관계없이 이동 충돌과 장식 배치 금지 영역이다. 기존에 겹쳐 저장된 장식은 종류·방향·비용을 유지하고 가장 가까운 배치 가능 격자로 옮긴다.
 
@@ -117,12 +120,13 @@ Electron 창은 `contextIsolation: true`, `nodeIntegration: false`, `sandbox: tr
 | `#build-decor` | 요약을 건너뛰고 건설 패널 장식 탭 열기 |
 | `#build-demo` | 저장하지 않는 장식·공사·완성 데모와 건설 패널 |
 | `#festival-demo` | 저장하지 않는 완성 광장과 진행 중 축제 |
+| `#sea-map` | 저장하지 않는 여섯 섬과 완성 다리 두 쌍을 지도에 표시 |
 | `#picker-demo` | 저장하지 않는 가상 섬 네 개와 열린 섬 선택기 |
 | `#empty-island` | 최근 커밋이 없는 섬과 공방 예정지 안내 데모 (저장하지 않음) |
 | `#bridge-demo` | 저장하지 않는 완성 다리와 2/3 공사 다리 데모 |
 | `#build-place=bench` | 저장하지 않는 데모에서 벤치 배치 모드와 가능한 고스트 표시 |
 
-해시는 데스크톱, Vite 개발 모드 또는 호스트가 `localhost`, `127.0.0.1`, `[::1]`일 때만 읽는다. 위 세 문자열을 정확히 비교한다. 임의의 `#talk=` 값이나 해시 조합은 처리하지 않는다.
+`#sea-map`을 제외한 해시는 데스크톱, Vite 개발 모드 또는 호스트가 `localhost`, `127.0.0.1`, `[::1]`일 때만 읽는다. 위 세 문자열을 정확히 비교한다. 임의의 `#talk=` 값이나 해시 조합은 처리하지 않는다.
 
 ## 테스트와 검증
 
