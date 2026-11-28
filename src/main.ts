@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createSound } from './audio';
 import { createIsland } from './world/island';
 import { preloadModels } from './world/models';
+import { createThumbnails } from './world/thumbnails';
 import { createFestivalVisual } from './world/festival';
 import { receiveFestivalConstruction } from './game/festival/batch';
 import {
@@ -207,6 +208,7 @@ async function start(): Promise<void> {
       '#talk=momo',
       '#night',
       '#build',
+      '#build-decor',
       '#build-demo',
       '#build-place=bench',
       '#bridge-demo',
@@ -252,7 +254,7 @@ async function start(): Promise<void> {
   scene.add(sun);
   scene.add(sun.target);
   const world = createIsland(scene);
-  void preloadModels();
+  const modelsReady = preloadModels();
   const festivalVisual = createFestivalVisual(
     scene,
     () => reduceMotion.matches,
@@ -569,6 +571,7 @@ async function start(): Promise<void> {
     },
     (id) => beginPlacement(id),
     (open) => sound.play(open ? 'open' : 'close'),
+    () => modelsReady.then(() => createThumbnails(world.landmarkModel)),
   );
   const buildButton = document.createElement('button');
   buildButton.className = 'btn build-button';
@@ -595,6 +598,7 @@ async function start(): Promise<void> {
   updateSoundButton();
   refreshConstruction();
   if (debugHash === '#build' || debugHash === '#build-demo') panel.open();
+  if (debugHash === '#build-decor') panel.open('decorations');
   function applyIsland(next: typeof island) {
     const changed = island.name !== next.name;
     if (changed) {

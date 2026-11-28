@@ -25,6 +25,7 @@
 | `src/game/festival/`, `src/world/festival.ts` | 섬별 머지 장부·축제 시간 계산과 광장 연출 |
 | `src/game/construction/` | 섬별 장부, 해금·건설 진행, 배치·회수와 저장 복원 |
 | `src/world/decorations.ts`, `src/ui/construction.ts` | 장식 모델과 건설 패널 |
+| `src/world/thumbnails.ts` | 모델 로딩 후 완성 모델을 별도 WebGL 렌더러로 미리보기를 만들고 보이는 본체 메시의 투영 크기로 프레이밍 계산 |
 | `src/ui/island-picker.ts` | 섬 목록과 키보드 선택, 최근 30일 커밋 수 |
 | `src/ui/` | HUD·이름표·대화·요약·온보딩과 `style.css` |
 | `src/shared/` | `events.ts` 데이터 계약, `desktop.ts` preload API 타입 |

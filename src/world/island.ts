@@ -526,6 +526,7 @@ export function createIsland(scene: THREE.Scene) {
 
   return {
     obstacles,
+    landmarkModel: (id: Landmark) => sites[id].model,
     setLandmarks,
     places,
     windows,
