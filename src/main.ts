@@ -633,10 +633,12 @@ async function start(): Promise<void> {
     }
     if (!select) {
       select = document.createElement('select');
+      select.className = 'island-select';
       select.setAttribute('aria-label', '섬 선택');
       select.onchange = () => {
         const next = allIslands.find((item) => item.name === select?.value);
         if (next) switchIsland(next);
+        select?.blur();
       };
       document.getElementById('hud')?.append(select);
     }
@@ -650,6 +652,8 @@ async function start(): Promise<void> {
     select.value = island.name;
   }
   refreshSelect();
+  document.body.tabIndex = -1;
+  document.body.focus({ preventScroll: true });
   window.village?.onEventsUpdated((data) => {
     if (bridgeDemo) return;
     allIslands = data.islands;
@@ -762,12 +766,16 @@ async function start(): Promise<void> {
   }
   applyTime();
   const keys = new Set<string>();
+  window.addEventListener('focusin', (event) => {
+    if (event.target === select) keys.clear();
+  });
   let target: THREE.Vector3 | null = null;
   if (debugHash === '#build-place=bench') {
     point = { x: 1, z: 3 };
     beginPlacement('bench');
   }
   window.addEventListener('keydown', (event) => {
+    if (event.target === select) return;
     const key = event.key.toLowerCase();
     if (
       [
