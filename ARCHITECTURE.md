@@ -13,6 +13,8 @@
 
 데스크톱은 메인이 core를 통해 Git을 읽고 IPC로 전달한다. 웹은 CLI가 생성한 JSON을 가져온다. core는 공유 이벤트 타입을 `src/shared/events.ts`에서 가져온다.
 
+웹 데모는 `npm run build:pages`로 `/commit-village/` 기반 빌드 후 `scripts/demo-events.ts`가 가상 커밋을 공유 이벤트 변환기로 JSON에 기록한다. `VITE_WEB_DEMO=1`은 데모 표시와 설치 안내를 켠다. `.github/workflows/pages.yml`이 main 푸시, 수동 실행, 매주 월요일에 빌드해 GitHub Pages에 배포한다. 모델은 Vite `BASE_URL`을 사용한다.
+
 ## 폴더와 주요 파일
 
 | 경로 | 역할 |

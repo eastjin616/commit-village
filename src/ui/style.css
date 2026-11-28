@@ -776,3 +776,34 @@ button,
     padding: 12px;
   }
 }
+
+#demo-card {
+  position: fixed;
+  bottom: 64px;
+  left: 16px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+#demo-card a {
+  color: #2e2a26;
+}
+#demo-card button {
+  border: 0;
+  background: transparent;
+  color: #2e2a26;
+  font-size: 22px;
+  cursor: pointer;
+}
+@media (max-width: 560px) {
+  #demo-card {
+    bottom: 16px;
+  }
+}
+/* 캐릭터를 만드는 동안에는 데모 안내 카드를 숨긴다. */
+body:has(#avatar-creator) #demo-card {
+  display: none;
+}
