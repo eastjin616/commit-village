@@ -83,3 +83,12 @@ export function festivalDialogue(
   };
   return lines[personality][kind];
 }
+
+export function sleepyDialogue(personality: Personality, line: string): string {
+  const greetings: Record<Personality, string> = {
+    chatty: '(하품) 이 시간에? 그래도 이야기할래! ',
+    careful: '(하품) 무슨 일인지 차근차근 말해줄게. ',
+    lazy: '(하품) 잠깐 졸고 있었어. ',
+  };
+  return greetings[personality] + line;
+}

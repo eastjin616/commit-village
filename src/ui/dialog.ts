@@ -4,6 +4,7 @@ import {
   festivalDialogue,
   idleDialogue,
   safeText,
+  sleepyDialogue,
   type Personality,
 } from '../game/dialogue';
 export function formatDialogTime(date: Date, now: Date): string {
@@ -37,6 +38,7 @@ export function createDialog(
   let name = '';
   let personality: Personality = 'chatty';
   let idle = 0;
+  let sleepy = false;
   let special: 'festival' | 'missing-plaza' | null = null;
   function show() {
     box.replaceChildren();
@@ -53,6 +55,8 @@ export function createDialog(
           : idle
             ? idleDialogue(personality, idle)
             : '아직 못 들었어. 새로운 소식이 오면 알려줄게.';
+    if (sleepy && !owlLines.length)
+      text.textContent = sleepyDialogue(personality, text.textContent);
     box.append(title, text);
     onSpeak(personality, text.textContent.length);
     if (event && !special && !owlLines.length) {
@@ -86,8 +90,10 @@ export function createDialog(
       rumors: VillageEvent[],
       idleDays: number,
       kind: typeof special = null,
+      asleep = false,
     ) {
       owlLines = [];
+      sleepy = asleep;
       name = who;
       personality = voice;
       items = rumors;
@@ -98,6 +104,7 @@ export function createDialog(
       show();
     },
     openOwl(keyword: string) {
+      sleepy = false;
       name = '부엉';
       personality = 'lazy';
       items = [];

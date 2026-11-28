@@ -58,3 +58,12 @@ it('creates no effect oscillator while muted, but plays after unmuting', async (
   sound.play('bug');
   expect(oscillator).toHaveBeenCalled();
 });
+
+it('does not persist sound changes in a no-save demo', () => {
+  const setItem = vi.fn();
+  vi.stubGlobal('window', { localStorage: { getItem: () => null, setItem } });
+  vi.stubGlobal('AudioContext', undefined);
+  const sound = createSound('night', false);
+  sound.toggle();
+  expect(setItem).not.toHaveBeenCalled();
+});

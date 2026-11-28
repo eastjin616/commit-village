@@ -29,6 +29,8 @@ MVP 동작 중 (macOS 데스크톱 앱). 개인용으로 먼저 쓰고, 재미�
 - 건설: 커밋으로 모은 목재·돌·책으로 랜드마크 4종(공방·도서관·등대·광장)과 장식 6종
 - 다리: 두 레포에 같은 날 3일 커밋하면 섬이 이어지고 건너갈 수 있음
 - 머지 축제: 광장이 있는 섬에 머지가 들어오면 60초 축제
+- 실시간 낮밤과 부엉이: PC 시간에 따라 하늘이 바뀌고 최근 새벽 커밋이 있으면 부엉이가 찾아옴
+- 밤의 집: 주민이 귀가하면 창문에 불이 켜지고, 문을 두드려 소문을 들을 수 있음
 - 사운드: 합성한 배경음·효과음·축제 음악 (M으로 음소거)
 - 메뉴바 상주, 새 소문 알림, 로그인 시 자동 실행
 
@@ -72,11 +74,11 @@ npm run check
 
 `npm run desktop:build`는 설치 파일 없이 데스크톱 번들을 만든다. 웹 개발 서버는 `npm run dev`, CLI는 `npm run cv -- add <경로>` 및 `npm run cv -- sync`로 사용할 수 있다. 설정은 CLI와 공유하며 `CV_HOME`으로 위치를 바꿀 수 있다.
 
-개발 서버와 로컬 preview(데스크톱은 `CV_HASH`)에서 `#play`, `#talk=momo`, `#night`, `#sky=06:20`, `#owl-demo`, `#build`, `#build-demo`, `#bridge-demo`, `#festival-demo` 같은 검증용 해시를 쓸 수 있다. 목록은 [ARCHITECTURE.md](ARCHITECTURE.md).
+개발 서버와 로컬 preview(데스크톱은 `CV_HASH`)에서 `#play`, `#talk=momo`, `#night`, `#night-homes`, `#night-homes=walk`, `#sky=06:20`, `#owl-demo`, `#build`, `#build-decor`, `#build-demo`, `#build-place=bench`, `#bridge-demo`, `#festival-demo`, `#picker-demo`, `#zoom=1.6` 같은 검증용 해시를 쓸 수 있다. 목록은 [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## 조작법
 
-WASD 또는 방향키로 걷고, 스페이스로 점프하며, E 또는 탭으로 상호작용한다. B는 건설, T는 자동 → 낮 고정 → 노을 고정 → 밤 고정 순환, M은 소리 켜기·끄기다. 핀치 또는 휠로 확대·축소하고, `=`/`+`로 확대, `-`로 축소, `0`으로 기본 배율로 돌아간다.
+WASD 또는 방향키로 걷고, 스페이스로 점프하며, E 또는 탭으로 상호작용한다. B는 건설, T는 자동 → 낮 고정 → 노을 고정 → 밤 고정 순환, M은 소리 켜기·끄기다. 핀치 또는 휠로 확대·축소하고, `=`/`+`로 확대, `-`로 축소, `0`으로 기본 배율로 돌아간다. 섬이 둘 이상이면 숫자키로 섬을 이동한다. 한글 입력 상태에서도 게임 단축키를 사용할 수 있다.
 
 ## 설치 파일
 

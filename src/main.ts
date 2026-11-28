@@ -45,6 +45,12 @@ import {
 } from './world/timeOfDay';
 import { coordinatesForTimeZone, sunTimes } from './world/sun';
 import { owlEvent } from './game/owl';
+import {
+  initialBedtime,
+  updateBedtime,
+  homeRoute,
+  type BedtimeState,
+} from './game/bedtime';
 import { clearOwlPerch, owlPerch } from './world/owl';
 import { createCharacters } from './game/characters';
 import {
@@ -54,7 +60,7 @@ import {
   separateCharacters,
   selectWanderTarget,
 } from './game/movement';
-import { createLabels, residentLabel } from './ui/labels';
+import { createLabels, homeLabel, residentLabel } from './ui/labels';
 import { createHud } from './ui/hud';
 import { loadEvents } from './game/events-loader';
 import { knownRumors } from './game/rumors';
@@ -109,10 +115,13 @@ async function start(): Promise<void> {
   const festivalDemo = debugHash === '#festival-demo';
   const skyDemo = /^#sky=(?:[01]\d|2[0-3]):[0-5]\d$/.test(debugHash);
   const owlDemo = debugHash === '#owl-demo';
+  const homesDemo =
+    debugHash === '#night-homes' || debugHash === '#night-homes=walk';
   const demo =
     zoomDemo ||
     skyDemo ||
     owlDemo ||
+    homesDemo ||
     debugHash === '#night' ||
     bridgeDemo ||
     pickerDemo ||
@@ -137,7 +146,10 @@ async function start(): Promise<void> {
     ].map((name) => ({ ...island, name, events: [] }));
     island = allIslands[0] ?? island;
   }
-  const sound = createSound(debugHash === '#night' ? 'night' : 'day');
+  const sound = createSound(
+    debugHash === '#night' || homesDemo ? 'night' : 'day',
+    !homesDemo,
+  );
   const storage = demo ? undefined : browserStorage();
   const progress = loadSave(storage);
   let ledger = loadLedger(storage);
@@ -240,6 +252,7 @@ async function start(): Promise<void> {
       ...(zoomDemo ? [debugHash] : []),
       '#talk=momo',
       '#night',
+      ...(homesDemo ? [debugHash] : []),
       '#owl-demo',
       ...(skyDemo ? [debugHash] : []),
       '#build',
@@ -372,7 +385,9 @@ async function start(): Promise<void> {
   scene.add(sun);
   scene.add(sun.target);
   const world = createIsland(scene);
-  const modelsReady = preloadModels();
+  const modelsReady = preloadModels().then(() => {
+    world.homes.forEach((home) => home.syncWindow());
+  });
   const festivalVisual = createFestivalVisual(
     scene,
     () => reduceMotion.matches,
@@ -423,6 +438,11 @@ async function start(): Promise<void> {
       label: labels.create(data.name),
       target: null as THREE.Vector3 | null,
       wait: 1 + Math.random() * 2,
+      bedtime: 'out' as BedtimeState,
+      glow: 0,
+      route: [] as { x: number; z: number }[],
+      routeGoal: '',
+      routeRetry: 0,
     };
   });
   const owlModel = owl();
@@ -476,7 +496,7 @@ async function start(): Promise<void> {
   let time: TimeOfDay = 'day';
   const savedMode = storage?.getItem('commit-village-time-mode');
   let mode: TimeMode =
-    debugHash === '#night' || owlDemo
+    debugHash === '#night' || owlDemo || homesDemo
       ? 'night'
       : skyDemo
         ? 'auto'
@@ -502,6 +522,10 @@ async function start(): Promise<void> {
   );
   let talking: (typeof residents)[number] | null = null;
   let talkingOwl = false;
+  let talkingAtDoor = false;
+  let bedtimeNight: boolean | null = null;
+  let bedtimeChanged = performance.now();
+  let bedtimeFestival = false;
   const dialog = createDialog(
     island.name,
     (id) => {
@@ -874,17 +898,23 @@ async function start(): Promise<void> {
       dialog.openOwl(owlKeyword);
       return;
     }
-    const nearResident = residents.find(
-      (v) => v.group.position.distanceTo(player.group.position) < 2.2,
-    );
+    const nearResident = residents.find((v, index) => {
+      const home = world.homes[index];
+      return v.bedtime === 'inside'
+        ? !!home && home.door.distanceTo(player.group.position) < 2.2
+        : v.group.visible &&
+            v.group.position.distanceTo(player.group.position) < 2.2;
+    });
     if (nearResident) {
       talking = nearResident;
+      talkingAtDoor = nearResident.bedtime === 'inside';
       dialog.open(
         nearResident.name,
         nearResident.personality,
         rumors[nearResident.name] ?? [],
         island.idleDays ?? 0,
         festival ? 'festival' : missingPlaza ? 'missing-plaza' : null,
+        talkingAtDoor,
       );
       missingPlaza = false;
       return;
@@ -994,10 +1024,22 @@ async function start(): Promise<void> {
       target = themes[phase];
     }
     time = dark ? 'night' : phase === 'night' ? 'dawn' : phase;
+    if (bedtimeNight === null) {
+      residents.forEach((v, index) => {
+        v.bedtime =
+          homesDemo && debugHash.endsWith('=walk')
+            ? 'out'
+            : initialBedtime(dark && !festival);
+        const home = world.homes[index];
+        if (v.bedtime === 'inside' && home) v.group.position.copy(home.door);
+      });
+      bedtimeChanged =
+        performance.now() - (debugHash === '#night-homes=walk' ? 30000 : 0);
+    } else if (dark !== bedtimeNight) bedtimeChanged = performance.now();
+    bedtimeNight = dark;
     transitionFrom = currentTheme;
     targetTheme = target;
     transitionStarted = performance.now();
-    world.windows.forEach((w) => w.color.set(dark ? '#FFD36B' : '#6B86B8'));
     world.lighthouseBeam.visible =
       dark && construction.landmarks.lighthouse.kind === 'complete';
     world.lighthouseLamp.color.set(dark ? '#FFF1A8' : '#FFE38A');
@@ -1009,7 +1051,7 @@ async function start(): Promise<void> {
     owlKeyword = event?.keyword ?? '새벽 커밋';
   }
   function changeTime(): void {
-    if (debugHash === '#night' || skyDemo || owlDemo) return;
+    if (debugHash === '#night' || skyDemo || owlDemo || homesDemo) return;
     mode = nextMode(mode);
     try {
       if (!demo) storage?.setItem('commit-village-time-mode', mode);
@@ -1325,7 +1367,11 @@ async function start(): Promise<void> {
         : keyDirection(keys);
     if (
       talking &&
-      talking.group.position.distanceTo(player.group.position) > 2.8
+      (talkingAtDoor
+        ? (world.homes[residents.indexOf(talking)]?.door.distanceTo(
+            player.group.position,
+          ) ?? Infinity)
+        : talking.group.position.distanceTo(player.group.position)) > 2.8
     ) {
       dialog.close();
       talking = null;
@@ -1367,7 +1413,94 @@ async function start(): Promise<void> {
       faceTowards(player, direction.x, direction.z, dt);
     }
     animateWalk(player, moving, dt);
+    if (bedtimeFestival !== !!festival) {
+      bedtimeFestival = !!festival;
+      bedtimeChanged = performance.now();
+    }
     for (const [index, v] of residents.entries()) {
+      const home = world.homes[index];
+      if (!home) continue;
+      if (festival || talking !== v || !dialog.isOpen()) {
+        const previous = v.bedtime;
+        v.bedtime = updateBedtime(
+          v.bedtime,
+          v.personality,
+          bedtimeNight ?? false,
+          !!festival,
+          (performance.now() - bedtimeChanged) / 1000,
+        );
+        if (previous !== v.bedtime) v.routeGoal = '';
+        if (previous === 'inside' && v.bedtime === 'comingOut')
+          v.group.position.copy(home.door);
+      }
+      v.group.visible = v.bedtime !== 'inside';
+      v.label.hidden = !v.group.visible;
+      v.glow = v.bedtime === 'inside' ? Math.min(1, v.glow + dt * 2) : 0;
+      home.setGlow(v.glow);
+      if (v.bedtime === 'inside') continue;
+      const walkTo = (destination: THREE.Vector3): boolean => {
+        if (v.group.position.distanceTo(destination) < 0.3) {
+          v.routeGoal = '';
+          return true;
+        }
+        const goal = `${destination.x},${destination.z}`;
+        v.routeRetry -= dt;
+        if (v.routeGoal !== goal || (!v.route.length && v.routeRetry <= 0)) {
+          v.route = homeRoute(v.group.position, destination, obstacles);
+          v.routeGoal = goal;
+          v.routeRetry = 1;
+        }
+        while (
+          v.route.length &&
+          Math.hypot(
+            v.route[0]!.x - v.group.position.x,
+            v.route[0]!.z - v.group.position.z,
+          ) < 0.18
+        )
+          v.route.shift();
+        const waypoint = v.route[0];
+        if (!waypoint) {
+          animateWalk(v, false, dt);
+          return false;
+        }
+        direction.set(
+          waypoint.x - v.group.position.x,
+          0,
+          waypoint.z - v.group.position.z,
+        );
+        const distance = direction.length();
+        direction.normalize();
+        const before = v.group.position.clone();
+        v.group.position.addScaledVector(
+          direction,
+          Math.min(v.speed * dt, distance),
+        );
+        Object.assign(
+          v.group.position,
+          resolve(v.group.position, CHARACTER_RADIUS, obstacles),
+        );
+        if (
+          v.group.position.distanceTo(before) < v.speed * dt * 0.15 &&
+          v.routeRetry <= 0
+        ) {
+          v.routeGoal = '';
+          v.routeRetry = 1;
+        }
+        faceTowards(v, direction.x, direction.z, dt);
+        animateWalk(v, true, dt, v.speed / 3);
+        return false;
+      };
+      if (v.bedtime === 'goingHome' || v.bedtime === 'comingOut') {
+        const destination = home.door.clone();
+        if (v.bedtime === 'comingOut') destination.z += 1.2;
+        if (walkTo(destination)) {
+          v.bedtime = v.bedtime === 'goingHome' ? 'inside' : 'out';
+          v.target = null;
+          v.wait = 1;
+          animateWalk(v, false, dt);
+        }
+        continue;
+      }
       if (festival) {
         const angle = (index * Math.PI * 2) / residents.length;
         const destination = new THREE.Vector3(
@@ -1375,17 +1508,11 @@ async function start(): Promise<void> {
           0,
           5 + Math.sin(angle) * 3,
         );
-        direction.copy(destination).sub(v.group.position);
-        if (direction.length() > 0.4) {
-          direction.normalize();
-          v.group.position.addScaledVector(direction, v.speed * dt);
-          Object.assign(
-            v.group.position,
-            resolve(v.group.position, CHARACTER_RADIUS, obstacles),
-          );
-          faceTowards(v, direction.x, direction.z, dt);
-          animateWalk(v, true, dt, v.speed / 3);
-        } else {
+        Object.assign(
+          destination,
+          resolve(destination, CHARACTER_RADIUS, obstacles),
+        );
+        if (walkTo(destination)) {
           if (v.hop <= 0) v.hop = 0.35;
           animateWalk(v, false, dt);
         }
@@ -1411,7 +1538,7 @@ async function start(): Promise<void> {
             },
             obstacles,
             residents
-              .filter((other) => other !== v)
+              .filter((other) => other !== v && other.group.visible)
               .flatMap((other) =>
                 other.target
                   ? [other.group.position, other.target]
@@ -1446,13 +1573,15 @@ async function start(): Promise<void> {
     }
     const separated = separateCharacters(
       player.group.position,
-      residents.map((v) => v.group.position),
+      residents.filter((v) => v.group.visible).map((v) => v.group.position),
       obstacles,
     );
     Object.assign(player.group.position, separated.player);
-    residents.forEach((v, index) =>
-      Object.assign(v.group.position, separated.residents[index]),
-    );
+    residents
+      .filter((v) => v.group.visible)
+      .forEach((v, index) =>
+        Object.assign(v.group.position, separated.residents[index]),
+      );
     if (!reduceMotion.matches) {
       const s = 1 + Math.sin(clock.elapsedTime * 1.2) * 0.012;
       world.foam.scale.set(s, 1, s);
@@ -1490,11 +1619,16 @@ async function start(): Promise<void> {
         unread,
         dialog.isOpen() && talking === v,
       );
-      labels.update(v.label, temp.copy(v.group.position).setY(2.55));
+      if (v.group.visible)
+        labels.update(v.label, temp.copy(v.group.position).setY(2.55));
     }
-    const nearby = residents.find(
-      (v) => v.group.position.distanceTo(player.group.position) < 2.2,
-    );
+    const nearby = residents.find((v, index) => {
+      const home = world.homes[index];
+      return v.bedtime === 'inside'
+        ? !!home && home.door.distanceTo(player.group.position) < 2.2
+        : v.group.visible &&
+            v.group.position.distanceTo(player.group.position) < 2.2;
+    });
     const nearBug = bugs.some(
       (bug) =>
         bug.mesh.visible &&
@@ -1516,17 +1650,30 @@ async function start(): Promise<void> {
       : nearOwl
         ? '부엉과 이야기하기 · E / 탭'
         : nearby
-          ? `${nearby.name}와 이야기하기 · E / 탭`
+          ? nearby.bedtime === 'inside'
+            ? `${nearby.name}네 집 문 두드리기 · E / 탭`
+            : `${nearby.name}와 이야기하기 · E / 탭`
           : '벌레 잡기 · E / 탭';
     for (const entry of bridgeLabels) labels.update(entry.label, entry.pos);
     for (const p of places) {
+      const resident = residents.find((v) => p.text === `${v.name}네 집`);
+      const unread =
+        resident &&
+        resident.bedtime === 'inside' &&
+        (rumors[resident.name] ?? []).some(
+          (event) =>
+            !progress.readRumors.includes(rumorKey(resident.name, event.id)),
+        );
+      const inside = resident?.bedtime === 'inside';
+      p.label.textContent = inside ? homeLabel(p.text, !!unread) : p.text;
+      p.label.classList.toggle('place', !inside);
       const near =
         Math.hypot(
           p.pos.x - player.group.position.x,
           p.pos.z - player.group.position.z,
         ) < 4.5;
-      p.label.hidden = !near;
-      if (near) labels.update(p.label, p.pos);
+      p.label.hidden = !inside && !near;
+      if (inside || near) labels.update(p.label, p.pos, inside);
     }
     renderer.render(scene, camera);
     requestAnimationFrame(tick);

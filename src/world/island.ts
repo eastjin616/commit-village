@@ -107,7 +107,24 @@ export function createIsland(scene: THREE.Scene) {
   /* ---------- world objects ---------- */
   const obstacles: Obstacle[] = []; // { x, z, r }
   const places: { pos: THREE.Vector3; text: string }[] = []; // { pos, text }
-  const windows: THREE.MeshBasicMaterial[] = []; // materials that glow at night
+  const homes: {
+    door: THREE.Vector3;
+    setGlow: (amount: number) => void;
+    syncWindow: () => void;
+  }[] = [];
+
+  const haloCanvas = document.createElement('canvas');
+  haloCanvas.width = haloCanvas.height = 64;
+  const haloContext = haloCanvas.getContext('2d');
+  if (haloContext) {
+    const gradient = haloContext.createRadialGradient(32, 32, 2, 32, 32, 32);
+    gradient.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
+    gradient.addColorStop(0.4, 'rgba(255, 255, 255, 0.35)');
+    gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    haloContext.fillStyle = gradient;
+    haloContext.fillRect(0, 0, 64, 64);
+  }
+  const haloTexture = new THREE.CanvasTexture(haloCanvas);
 
   function house(x: number, z: number, roof: string, label: string) {
     const g = new THREE.Group();
@@ -118,7 +135,7 @@ export function createIsland(scene: THREE.Scene) {
     r.rotation.y = Math.PI / 4;
     mesh(new THREE.BoxGeometry(0.7, 1.1, 0.1), M('#B98556'), 0, 0.55, 1.16, g);
     const wm = B('#6B86B8');
-    windows.push(wm);
+
     mesh(
       new THREE.BoxGeometry(0.5, 0.45, 0.08),
       wm,
@@ -143,6 +160,94 @@ export function createIsland(scene: THREE.Scene) {
           : 'homeGreen',
       g,
     );
+    // These panels stay outside the asynchronously replaced model group.
+    const glow = B('#FFD27A', {
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const halo = B('#FFD27A', {
+      map: haloTexture,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+    });
+    const pool = B('#FFD27A', {
+      map: haloTexture,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+    });
+    const makeWindow = (
+      dx: number,
+      y: number,
+      dz: number,
+      width: number,
+      height: number,
+    ) => {
+      const group = new THREE.Group();
+      const panel = new THREE.Mesh(
+        new THREE.PlaneGeometry(width, height),
+        glow,
+      );
+      const bloom = new THREE.Mesh(
+        new THREE.PlaneGeometry(width * 2.5, height * 2.5),
+        halo,
+      );
+      bloom.position.z = 0.008;
+      group.position.set(x + dx, y, z + dz);
+      group.add(panel, bloom);
+      scene.add(group);
+      return group;
+    };
+    const fallbackPanels = [-0.85, 0.85].map((dx) =>
+      makeWindow(dx, 1.25, 1.205, 0.48, 0.43),
+    );
+    const blue = label === '단추네 집';
+    const modelPanels = blue
+      ? [
+          makeWindow(0, 2.51, 0.59, 0.18, 0.19),
+          makeWindow(-0.35, 1.05, 0.55, 0.18, 0.22),
+        ]
+      : [
+          makeWindow(0, 1.69, 1.21, 0.21, 0.22),
+          ...[-0.65, 0.65].map((dx) => makeWindow(dx, 0.92, 1.19, 0.24, 0.28)),
+        ];
+    const syncWindow = () => {
+      const loaded = !(g.children[0] instanceof THREE.Mesh);
+      modelPanels.forEach((panel) => {
+        panel.visible = loaded;
+      });
+      fallbackPanels.forEach((panel) => {
+        panel.visible = !loaded;
+      });
+    };
+    modelPanels.forEach((panel) => {
+      panel.visible = false;
+    });
+    const puddle = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), pool);
+    puddle.rotation.x = -Math.PI / 2;
+    puddle.position.set(x, 0.08, z + 2.15);
+    scene.add(puddle);
+    const light = new THREE.PointLight('#FFD27A', 0, 4.5, 2);
+    light.position.set(x, 1.2, z + 1.8);
+    scene.add(light);
+    const setGlow = (amount: number) => {
+      glow.opacity = amount;
+      halo.opacity = amount * 0.65;
+      pool.opacity = amount * 0.3;
+      light.intensity = amount * 1.6;
+    };
+    homes.push({
+      door: new THREE.Vector3(x, 0, z + 2.45),
+      setGlow,
+      syncWindow,
+    });
     obstacles.push({ x, z, r: 1.9 });
     if (label) places.push({ pos: new THREE.Vector3(x, 3.6, z), text: label });
     return g;
@@ -554,7 +659,7 @@ export function createIsland(scene: THREE.Scene) {
     landmarkModel: (id: Landmark) => sites[id].model,
     setLandmarks,
     places,
-    windows,
+    homes,
     waterMat,
     foam,
     lighthouseBeam,

@@ -6,8 +6,8 @@ import { recipes, tone, voices, type SoundName } from './recipes';
 import { createAmbient } from './ambient';
 import { createMusic } from './music';
 
-export function createSound(initialTime: TimeOfDay) {
-  const storage = browserStorage();
+export function createSound(initialTime: TimeOfDay, persist = true) {
+  const storage = persist ? browserStorage() : undefined;
   const settings = loadSettings(storage);
   let ctx: AudioContext | undefined;
   try {

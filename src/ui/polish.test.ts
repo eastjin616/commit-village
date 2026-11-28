@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatDialogTime } from './dialog';
-import { residentLabel } from './labels';
+import { homeLabel, residentLabel } from './labels';
 
 describe('formatDialogTime', () => {
   const now = new Date(2026, 10, 21, 12, 0);
@@ -29,5 +29,12 @@ describe('residentLabel', () => {
     expect(residentLabel('모모', true, true)).toBe('모모');
     expect(residentLabel('모모', true, false)).toBe('! 모모');
     expect(residentLabel('모모', false, false)).toBe('모모');
+  });
+});
+
+describe('homeLabel', () => {
+  it('shows unread news or a sleeping indicator for a resident inside', () => {
+    expect(homeLabel('모모네 집', true)).toBe('! 모모네 집');
+    expect(homeLabel('모모네 집', false)).toBe('모모네 집 · zZ');
   });
 });

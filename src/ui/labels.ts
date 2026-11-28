@@ -6,6 +6,10 @@ export function residentLabel(name: string, unread: boolean, talking: boolean) {
   return `${unread && !talking ? '! ' : ''}${name}`;
 }
 
+export function homeLabel(name: string, unread: boolean): string {
+  return unread ? `! ${name}` : `${name} · zZ`;
+}
+
 export function createLabels(camera: THREE.Camera) {
   const container = document.createElement('div');
   container.id = 'labels';
@@ -53,7 +57,11 @@ export function createLabels(camera: THREE.Camera) {
     labelObserver.observe(el);
     return el;
   }
-  function update(el: HTMLElement, world: THREE.Vector3): void {
+  function update(
+    el: HTMLElement,
+    world: THREE.Vector3,
+    keepInView = false,
+  ): void {
     position.copy(world).applyMatrix4(camera.matrixWorldInverse);
     const d = Math.max(0, -position.z - U.focus.value);
     position.y -= U.curve.value * d * d;
@@ -63,11 +71,22 @@ export function createLabels(camera: THREE.Camera) {
     }
     position.applyMatrix4(camera.projectionMatrix);
     el.style.display = '';
-    const x = (position.x * 0.5 + 0.5) * window.innerWidth;
-    const y = (-position.y * 0.5 + 0.5) * window.innerHeight;
+    const size = sizes.get(el);
+    let x = (position.x * 0.5 + 0.5) * window.innerWidth;
+    let y = (-position.y * 0.5 + 0.5) * window.innerHeight;
+    if (keepInView) {
+      const halfWidth = (size?.width ?? el.offsetWidth) / 2;
+      x = Math.max(
+        halfWidth + 4,
+        Math.min(window.innerWidth - halfWidth - 4, x),
+      );
+      y = Math.max(
+        (size?.height ?? el.offsetHeight) + 4,
+        Math.min(window.innerHeight - 4, y),
+      );
+    }
     el.style.left = `${x}px`;
     el.style.top = `${y}px`;
-    const size = sizes.get(el);
     el.style.opacity =
       size &&
       overlapsFixedUi(
