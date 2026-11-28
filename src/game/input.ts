@@ -37,6 +37,9 @@ export function gameKey(
 export function clampZoom(value: number): number {
   return Number.isFinite(value) ? Math.max(0.6, Math.min(1.8, value)) : 1;
 }
+export function zoomPercent(value: number): number {
+  return Math.round(100 / value);
+}
 export function zoomFromDelta(value: number, delta: number): number {
   return clampZoom(value * Math.exp(delta * 0.001));
 }

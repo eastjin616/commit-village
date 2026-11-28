@@ -25,7 +25,7 @@ export function createLabels(camera: THREE.Camera) {
     }
   });
   const fixedSelector =
-    '#hud, #hint, #dialog, body > .btn, .build-panel, .build-guide, .decoration-menu, #prompt, #toast';
+    '#hud, #hint, #dialog, body > .btn, .build-panel, .build-guide, .decoration-menu, #prompt, #toast, .zoom-indicator';
   let fixedElements: Element[] = [];
   let fixedRects: Rect[] = [];
   function measureFixedUi() {

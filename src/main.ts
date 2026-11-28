@@ -3,6 +3,7 @@ import {
   gameKey,
   clampZoom,
   zoomFromDelta,
+  zoomPercent,
   wheelZoomDelta,
 } from './game/input';
 import { createSound } from './audio';
@@ -270,7 +271,7 @@ async function start(): Promise<void> {
     300,
   );
   const offset = new THREE.Vector3(0, 13, 15);
-  let zoom = 1;
+  let zoom = zoomDemo ? 1.6 : 1;
   try {
     const saved = storage?.getItem('commit-village-zoom');
     zoom = zoomDemo
@@ -282,15 +283,56 @@ async function start(): Promise<void> {
     /* optional storage */
   }
   let currentZoom = zoom;
+  const zoomButton = document.createElement('button');
+  zoomButton.className = 'zoom-indicator';
+  zoomButton.type = 'button';
+  zoomButton.title = '누르면 원래 크기 (0)';
+  const zoomIcon = document.createElementNS(
+    'http://www.w3.org/2000/svg',
+    'svg',
+  );
+  zoomIcon.setAttribute('viewBox', '0 0 24 24');
+  zoomIcon.setAttribute('aria-hidden', 'true');
+  const zoomPath = document.createElementNS(
+    'http://www.w3.org/2000/svg',
+    'path',
+  );
+  zoomPath.setAttribute(
+    'd',
+    'M21 21l-4.4-4.4M19 10.5a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0Z',
+  );
+  zoomIcon.append(zoomPath);
+  const zoomText = document.createElement('span');
+  zoomButton.append(zoomIcon, zoomText);
+  document.body.append(zoomButton);
+  let zoomTimer: number | undefined;
+  function showZoom() {
+    zoomText.textContent = `${zoomPercent(zoom)}%`;
+    zoomButton.classList.remove('idle', 'at-default');
+    window.clearTimeout(zoomTimer);
+    zoomTimer = window.setTimeout(() => {
+      zoomButton.classList.add('idle');
+      zoomButton.classList.toggle('at-default', zoom === 1);
+    }, 1500);
+  }
   function setZoom(value: number) {
     if (zoomDemo) return;
-    zoom = clampZoom(value);
+    const nextZoom = clampZoom(value);
+    if (nextZoom === zoom) return;
+    zoom = nextZoom;
+    showZoom();
     try {
       storage?.setItem('commit-village-zoom', String(zoom));
     } catch {
       /* optional storage */
     }
   }
+  zoomButton.addEventListener('click', () => {
+    setZoom(1);
+    document.body.focus({ preventScroll: true });
+  });
+  if (zoom !== 1 || zoomDemo) showZoom();
+  else zoomButton.classList.add('idle', 'at-default');
   window.addEventListener(
     'wheel',
     (event) => {
@@ -981,6 +1023,40 @@ async function start(): Promise<void> {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) applyTime();
   });
+  const zoomObstacles = Array.from(
+    document.querySelectorAll(
+      '#hint, #dialog, .build-guide, .decoration-menu, #prompt, #toast',
+    ),
+  );
+  function positionZoomButton() {
+    zoomButton.style.bottom = '16px';
+    let buttonRect = zoomButton.getBoundingClientRect();
+    for (const obstacle of zoomObstacles) {
+      const rect = obstacle.getBoundingClientRect();
+      if (
+        rect.width &&
+        rect.height &&
+        buttonRect.left < rect.right &&
+        buttonRect.right > rect.left &&
+        buttonRect.top < rect.bottom &&
+        buttonRect.bottom > rect.top
+      ) {
+        zoomButton.style.bottom = `${window.innerHeight - rect.top + 8}px`;
+        buttonRect = zoomButton.getBoundingClientRect();
+      }
+    }
+  }
+  const zoomLayoutObserver = new ResizeObserver(positionZoomButton);
+  const zoomVisibilityObserver = new MutationObserver(positionZoomButton);
+  for (const obstacle of zoomObstacles) {
+    zoomLayoutObserver.observe(obstacle);
+    zoomVisibilityObserver.observe(obstacle, {
+      attributes: true,
+      attributeFilter: ['hidden', 'style', 'class'],
+    });
+  }
+  window.addEventListener('resize', positionZoomButton);
+  positionZoomButton();
   const keys = new Set<string>();
   window.addEventListener('focusin', (event) => {
     if (picker.contains(event.target)) keys.clear();
