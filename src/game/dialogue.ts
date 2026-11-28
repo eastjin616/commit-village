@@ -23,8 +23,10 @@ export function joinSentences(...fragments: string[]): string {
 }
 export function naturalTime(date: Date): string {
   const hour = date.getHours();
+  if (hour === 0) return '자정쯤';
+  if (hour === 12) return '낮 12시쯤';
   const period =
-    hour < 6 ? '새벽' : hour < 12 ? '오전' : hour < 18 ? '오후' : '밤';
+    hour < 6 ? '새벽' : hour < 12 ? '아침' : hour < 18 ? '오후' : '밤';
   return `${period} ${hour % 12 || 12}시쯤`;
 }
 const voices: Record<Personality, (subject: string) => string> = {

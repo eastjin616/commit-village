@@ -13,7 +13,7 @@ import type { VillageEvent } from '../shared/events';
 
 const event: VillageEvent = {
   id: '1',
-  at: '2026-11-20T12:00:00Z',
+  at: new Date(2026, 10, 20, 21).toISOString(),
   type: 'fix',
   tags: [],
   message: 'fix',
@@ -90,9 +90,33 @@ it('joins sentence fragments without repeated punctuation or whitespace', () => 
     '소식이 있어. 고쳤대? 좋아!',
   );
 });
-it('formats local hours naturally', () => {
-  expect(naturalTime(new Date(2026, 0, 1, 0, 30))).toBe('새벽 12시쯤');
-  expect(naturalTime(new Date(2026, 0, 1, 9))).toBe('오전 9시쯤');
-  expect(naturalTime(new Date(2026, 0, 1, 15))).toBe('오후 3시쯤');
-  expect(naturalTime(new Date(2026, 0, 1, 21))).toBe('밤 9시쯤');
+it.each(
+  [
+    '자정쯤',
+    '새벽 1시쯤',
+    '새벽 2시쯤',
+    '새벽 3시쯤',
+    '새벽 4시쯤',
+    '새벽 5시쯤',
+    '아침 6시쯤',
+    '아침 7시쯤',
+    '아침 8시쯤',
+    '아침 9시쯤',
+    '아침 10시쯤',
+    '아침 11시쯤',
+    '낮 12시쯤',
+    '오후 1시쯤',
+    '오후 2시쯤',
+    '오후 3시쯤',
+    '오후 4시쯤',
+    '오후 5시쯤',
+    '밤 6시쯤',
+    '밤 7시쯤',
+    '밤 8시쯤',
+    '밤 9시쯤',
+    '밤 10시쯤',
+    '밤 11시쯤',
+  ].map((expected, hour) => [hour, expected] as const),
+)('formats local hour %i as %s', (hour, expected) => {
+  expect(naturalTime(new Date(2026, 0, 1, hour, 30))).toBe(expected);
 });
