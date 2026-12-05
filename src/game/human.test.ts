@@ -75,3 +75,29 @@ describe('human character', () => {
     expect(() => characters.animateWalk(person, true, 0.1)).not.toThrow();
   });
 });
+
+it('keeps the human compact with a visible body', () => {
+  const scene = new THREE.Scene();
+  const characters = createCharacters(
+    scene,
+    (geometry, material, x = 0, y = 0, z = 0, parent) => {
+      const item = new THREE.Mesh(geometry, material);
+      item.position.set(x, y, z);
+      parent?.add(item);
+      return item;
+    },
+    (color, opts) => new THREE.MeshBasicMaterial({ color, ...opts }),
+    () => false,
+  );
+  const person = characters.human(defaultAvatar);
+  person.group.updateMatrixWorld(true);
+  const skull = person.head.children[0]!;
+  const head = new THREE.Box3().setFromObject(skull);
+  const bounds = new THREE.Box3().setFromObject(person.group);
+  const height = bounds.max.y - bounds.min.y;
+  const headHeight = head.max.y - head.min.y;
+  expect(height).toBeGreaterThan(1.1);
+  expect(height).toBeLessThan(1.4);
+  expect(headHeight / height).toBeGreaterThan(0.38);
+  expect(headHeight / height).toBeLessThan(0.47);
+});

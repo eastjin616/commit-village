@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CHARACTER_RADIUS,
   islandRadiusAt,
   keyDirection,
   resolve,
@@ -49,7 +50,7 @@ describe('character spacing', () => {
         result.residents[0]!.x - result.residents[1]!.x,
         result.residents[0]!.z - result.residents[1]!.z,
       ),
-    ).toBeCloseTo(0.9);
+    ).toBeCloseTo(CHARACTER_RADIUS * 2);
   });
   it('resolves coincident residents and keeps them outside obstacles', () => {
     const obstacle = { x: 0, z: 0, r: 1 };
@@ -63,7 +64,7 @@ describe('character spacing', () => {
     );
     for (const resident of result.residents) {
       expect(Math.hypot(resident.x, resident.z)).toBeGreaterThanOrEqual(
-        1.45 - 1e-8,
+        1 + CHARACTER_RADIUS - 1e-8,
       );
     }
     expect(

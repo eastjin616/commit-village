@@ -80,8 +80,8 @@ export function openAvatarCreator(
     light.position.set(3, 5, 5);
     scene.add(light);
     const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
-    camera.position.set(2.1, 1.9, 2.8);
-    camera.lookAt(0, 0.9, 0);
+    camera.position.set(1.5, 1.35, 2);
+    camera.lookAt(0, 0.65, 0);
     const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(280, 280);
