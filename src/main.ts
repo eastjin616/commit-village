@@ -1,3 +1,4 @@
+import { HUMAN_LABEL_HEIGHT } from './game/human-proportions';
 import * as THREE from 'three';
 import {
   gameKey,
@@ -552,7 +553,6 @@ async function start(): Promise<void> {
   const { human, applyAvatar, owl, animateWalk, faceTowards } =
     createCharacters(scene, world.mesh, world.B, () => reduceMotion.matches);
   const player = human(playerAvatar);
-  player.group.scale.setScalar(1.05);
   player.group.position.set(emptyDemo ? -3.6 : 0, 0, emptyDemo ? 3.4 : 2);
   const labels = createLabels(camera);
   const villagers = [
@@ -1947,7 +1947,7 @@ async function start(): Promise<void> {
             sleepLabel.style.opacity = String(1 - elapsed);
             labels.update(
               sleepLabel,
-              v.group.position.clone().setY(2.5 + elapsed * 0.5),
+              v.group.position.clone().setY(HUMAN_LABEL_HEIGHT + elapsed * 0.5),
             );
           } else v.head.rotation.x = 0;
           if (sequence.phase === 'farewell' && v.hop <= 0) v.hop = 0.35;
@@ -1969,7 +1969,10 @@ async function start(): Promise<void> {
       if (v.bedtime === 'inside') continue;
       if (debugHash === '#humans') {
         animateWalk(v, false, dt);
-        labels.update(v.label, v.group.position.clone().setY(2.5));
+        labels.update(
+          v.label,
+          v.group.position.clone().setY(HUMAN_LABEL_HEIGHT),
+        );
         continue;
       }
       const walkTo = (destination: THREE.Vector3): boolean => {
@@ -2135,7 +2138,7 @@ async function start(): Promise<void> {
       desired.copy(player.group.position).addScaledVector(offset, currentZoom),
       k,
     );
-    look.lerp(desired.copy(player.group.position).setY(1), k);
+    look.lerp(desired.copy(player.group.position).setY(0.65), k);
     camera.lookAt(look);
     camera.updateMatrixWorld();
     sun.position.set(
@@ -2155,7 +2158,10 @@ async function start(): Promise<void> {
         dialog.isOpen() && talking === v,
       );
       if (v.group.visible)
-        labels.update(v.label, temp.copy(v.group.position).setY(2.55));
+        labels.update(
+          v.label,
+          temp.copy(v.group.position).setY(HUMAN_LABEL_HEIGHT),
+        );
     }
     const nearby = residents.find((v, index) => {
       const home = world.homes[index];

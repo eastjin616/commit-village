@@ -39,7 +39,7 @@ export function resolve(
   return { x, z };
 }
 
-export const CHARACTER_RADIUS = 0.45;
+export const CHARACTER_RADIUS = 0.35;
 
 export function selectWanderTarget(
   candidate: () => Point,

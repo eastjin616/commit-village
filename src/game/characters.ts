@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { bend } from '../world/bend';
 import { avatarOptions, type Avatar } from './avatar';
+import {
+  HUMAN_SCALE,
+  HUMAN_HEAD_SCALE,
+  HUMAN_HEAD_Y,
+} from './human-proportions';
 export function createCharacters(
   scene: THREE.Scene,
   mesh: (
@@ -238,10 +243,12 @@ export function createCharacters(
   function human(avatar: Avatar) {
     const group = new THREE.Group();
     scene.add(group);
+    group.scale.setScalar(HUMAN_SCALE);
     const body = new THREE.Group();
     group.add(body);
     const head = new THREE.Group();
-    head.position.y = 1.22;
+    head.position.y = HUMAN_HEAD_Y;
+    head.scale.setScalar(HUMAN_HEAD_SCALE);
     body.add(head);
     const armL = new THREE.Group();
     const armR = new THREE.Group();
